@@ -653,6 +653,28 @@ export function HomepageSearchablePortal({
     items: BuyerDemandItem[];
   } | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const searchAppliedFiltersRef = useRef<{
+    locality: string | null;
+    bhk: string | null;
+    developer: string | null;
+  }>({
+    locality:
+      initialSearchParams?.search &&
+      initialSearchParams?.locality &&
+      initialSearchParams.locality !== 'All' &&
+      initialSearchParams.search.toLowerCase().includes(initialSearchParams.locality.toLowerCase())
+        ? initialSearchParams.locality
+        : null,
+    bhk:
+      initialSearchParams?.search &&
+      initialSearchParams?.bhk &&
+      initialSearchParams.bhk !== 'All' &&
+      initialSearchParams.search.toLowerCase() === initialSearchParams.bhk.toLowerCase()
+        ? initialSearchParams.bhk
+        : null,
+    developer: null
+  });
+  const hasSearchInteractedRef = useRef(false);
 
   const buildSearchKey = (
     q: string,
@@ -664,8 +686,151 @@ export function HomepageSearchablePortal({
     tx: string
   ) => [q.trim().toLowerCase(), loc, bhkVal, pr, st, purp, tx].join('|');
 
-  // Debounce the heavy property filtering by 150ms for instant UI feedback,
-  // and fire real PostgreSQL WHERE...AND... + GROUP BY query at 350ms
+  const syncUrlForSearch = useCallback(
+    (
+      qSearch: string,
+      qLocality: string,
+      qBhk: string,
+      qPrice: string,
+      qStatus: string,
+      qPurpose: string,
+      qTransactionType: string,
+      qDeveloper: string = 'All'
+    ) => {
+      if (typeof window === 'undefined') return;
+      const trimmedSearch = qSearch.trim();
+      const normalizedForCategory = trimmedSearch
+        .replace(/[-_/\(\)\[\]]+/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const autoCategory =
+        normalizedForCategory.length >= 3 ? detectQueryAutocorrect(normalizedForCategory) : null;
+      const effectiveCategoryText = autoCategory?.hasCorrection
+        ? autoCategory.correctedQuery.trim()
+        : normalizedForCategory;
+
+      const parsedForUrl = effectiveCategoryText
+        ? parseEightFieldRequirements(effectiveCategoryText)
+        : null;
+      const isMultiCatSearch = effectiveCategoryText
+        ? parseQueryCriteria(effectiveCategoryText).isMultiCategory
+        : false;
+
+      const hasExtraSearchConstraints = Boolean(
+        parsedForUrl &&
+          (parsedForUrl.localities.length > 0 ||
+            parsedForUrl.cities.length > 0 ||
+            parsedForUrl.bhkNums.length > 0 ||
+            parsedForUrl.transactionType !== null ||
+            parsedForUrl.builtupArea.min !== null ||
+            parsedForUrl.builtupArea.max !== null ||
+            parsedForUrl.carpetArea.min !== null ||
+            parsedForUrl.carpetArea.max !== null ||
+            parsedForUrl.genericArea.min !== null ||
+            parsedForUrl.genericArea.max !== null ||
+            parsedForUrl.expectedPrice.min !== null ||
+            parsedForUrl.expectedPrice.max !== null ||
+            parsedForUrl.keywords.length > 0)
+      );
+
+      const matchedCategorySlug =
+        !isMultiCatSearch && !hasExtraSearchConstraints && effectiveCategoryText
+          ? findMatchingCategorySlug(effectiveCategoryText)
+          : null;
+
+      if (
+        matchedCategorySlug &&
+        (!qLocality || qLocality === 'All') &&
+        (!qBhk || qBhk === 'All') &&
+        (!qPrice || qPrice === 'All') &&
+        (!qStatus || qStatus === 'All') &&
+        (!qPurpose || qPurpose === 'All') &&
+        (!qTransactionType || qTransactionType === 'All') &&
+        (!qDeveloper || qDeveloper === 'All')
+      ) {
+        window.history.replaceState(null, '', `/${matchedCategorySlug}`);
+        return;
+      }
+
+      const params = new URLSearchParams();
+      if (trimmedSearch) params.set('search', trimmedSearch);
+      if (qLocality && qLocality !== 'All') params.set('locality', qLocality);
+      if (qBhk && qBhk !== 'All') params.set('bhk', qBhk);
+      if (qPrice && qPrice !== 'All') params.set('priceRange', qPrice);
+      if (qStatus && qStatus !== 'All') params.set('status', qStatus);
+      if (qPurpose && qPurpose !== 'All') params.set('purpose', qPurpose);
+      if (qTransactionType && qTransactionType !== 'All') params.set('transactionType', qTransactionType);
+
+      const qs = params.toString();
+      const basePath = isDedicatedSearchPage ? '/properties' : '/';
+      window.history.replaceState(null, '', qs ? `${basePath}?${qs}` : basePath);
+    },
+    [isDedicatedSearchPage]
+  );
+
+  const clearSearchAutoFilters = () => {
+    const applied = searchAppliedFiltersRef.current;
+    let nextLocality = selectedLocality;
+    let nextBhk = selectedBhk;
+    let nextDeveloper = selectedDeveloper;
+
+    if (applied.locality && selectedLocality === applied.locality) {
+      setSelectedLocality('All');
+      nextLocality = 'All';
+    }
+    if (applied.bhk && selectedBhk === applied.bhk) {
+      setSelectedBhk('All');
+      nextBhk = 'All';
+    }
+    if (applied.developer && selectedDeveloper === applied.developer) {
+      setSelectedDeveloper('All');
+      nextDeveloper = 'All';
+    }
+    searchAppliedFiltersRef.current = { locality: null, bhk: null, developer: null };
+    return { nextLocality, nextBhk, nextDeveloper };
+  };
+
+  const resetFullSearchState = () => {
+    hasSearchInteractedRef.current = true;
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
+    const { nextLocality, nextBhk, nextDeveloper } = clearSearchAutoFilters();
+    setCatalogueSearch('');
+    setSearchQuery('');
+    setActiveFilterQuery('');
+    setCatalogueBuyerFilter('');
+    setActiveResultTab('properties');
+    setIsSearchSuggestionsOpen(false);
+    setSearchSuggestions([]);
+    setDidYouMean(null);
+    setSelectedSuggestionIndex(-1);
+    setSqlSearchResult(null);
+    setSqlBuyerResult(null);
+    setPhase2Data(null);
+    if (initialProperties && initialProperties.length > 0) {
+      setProperties(initialProperties);
+    }
+    if (initialBuyerDemands && initialBuyerDemands.length > 0) {
+      setBuyerDemands(initialBuyerDemands);
+    }
+    syncUrlForSearch(
+      '',
+      nextLocality,
+      nextBhk,
+      selectedPriceRange,
+      selectedStatus,
+      selectedPurpose,
+      selectedTransactionType,
+      nextDeveloper
+    );
+  };
+
+  // Debounce the heavy property filtering by 60ms for instant UI feedback,
+  // sync browser route live while typing, and fire real PostgreSQL WHERE...AND... + GROUP BY query at 150ms
   useEffect(() => {
     const raw = (catalogueSearch || searchQuery || '').trim();
     const timer = setTimeout(() => {
@@ -692,12 +857,50 @@ export function HomepageSearchablePortal({
         selectedTransactionType !== 'All';
 
       if (!raw && !hasExplicitFilters) {
+        if (searchAbortRef.current) {
+          searchAbortRef.current.abort();
+          searchAbortRef.current = null;
+        }
+        setSqlSearchResult(null);
+        setSqlBuyerResult(null);
+        setPhase2Data(null);
+        if (hasSearchInteractedRef.current) {
+          syncUrlForSearch(
+            '',
+            selectedLocality,
+            selectedBhk,
+            selectedPriceRange,
+            selectedStatus,
+            selectedPurpose,
+            selectedTransactionType,
+            selectedDeveloper
+          );
+        }
+        return;
+      }
+      if (raw.length < 2 && !hasExplicitFilters) {
+        if (searchAbortRef.current) {
+          searchAbortRef.current.abort();
+          searchAbortRef.current = null;
+        }
         setSqlSearchResult(null);
         setSqlBuyerResult(null);
         setPhase2Data(null);
         return;
       }
-      if (raw.length < 2 && !hasExplicitFilters) return;
+
+      if (hasSearchInteractedRef.current) {
+        syncUrlForSearch(
+          raw,
+          selectedLocality,
+          selectedBhk,
+          selectedPriceRange,
+          selectedStatus,
+          selectedPurpose,
+          selectedTransactionType,
+          selectedDeveloper
+        );
+      }
 
       if (searchAbortRef.current) searchAbortRef.current.abort();
       const controller = new AbortController();
@@ -717,6 +920,8 @@ export function HomepageSearchablePortal({
           signal: controller.signal
         });
         const data = await res.json();
+        if (controller.signal.aborted) return;
+
         if (data.success && Array.isArray(data.properties)) {
           const key = buildSearchKey(
             raw,
@@ -735,7 +940,6 @@ export function HomepageSearchablePortal({
           });
           if (data.phase2) setPhase2Data(data.phase2);
           if (Array.isArray(data.buyerDemands)) {
-            setBuyerDemands(data.buyerDemands);
             setSqlBuyerResult({ queryKey: key, items: data.buyerDemands });
           }
           if (data.ai?.primaryView === 'buyer_leads' || data.ai?.intent === 'seller' || isUserSeller(raw)) {
@@ -745,7 +949,7 @@ export function HomepageSearchablePortal({
           }
         }
       } catch (err: any) {
-        if (err?.name !== 'AbortError') {
+        if (err?.name !== 'AbortError' && !controller.signal.aborted) {
           console.log('Live SQL search fallback to client 8-field filter');
         }
       }
@@ -755,7 +959,7 @@ export function HomepageSearchablePortal({
       clearTimeout(timer);
       clearTimeout(sqlTimer);
     };
-  }, [searchQuery, catalogueSearch, selectedLocality, selectedBhk, selectedPriceRange, selectedStatus, selectedPurpose, selectedTransactionType]);
+  }, [searchQuery, catalogueSearch, selectedLocality, selectedBhk, selectedPriceRange, selectedStatus, selectedPurpose, selectedTransactionType, selectedDeveloper, syncUrlForSearch]);
 
   const deferredQuery = useDeferredValue(activeFilterQuery);
 
@@ -1346,6 +1550,8 @@ export function HomepageSearchablePortal({
   }, [catalogueSearch, properties, availableLocalities, availableDevelopers]);
 
   const applySuggestion = (s: SearchSuggestion) => {
+    hasSearchInteractedRef.current = true;
+    clearSearchAutoFilters();
     setCatalogueSearch(s.value);
     setSearchQuery(s.value);
     setActiveFilterQuery(s.value);
@@ -1354,10 +1560,13 @@ export function HomepageSearchablePortal({
 
     if (s.type === 'location') {
       setSelectedLocality(s.value);
+      searchAppliedFiltersRef.current.locality = s.value;
     } else if (s.type === 'developer') {
       setSelectedDeveloper(s.value);
+      searchAppliedFiltersRef.current.developer = s.value;
     } else if (s.type === 'typology') {
       setSelectedBhk(s.value);
+      searchAppliedFiltersRef.current.bhk = s.value;
     } else if (s.type === 'intent') {
       const result = classifySearchIntent(s.value);
       if (result.intent === 'seller') {
@@ -1369,6 +1578,7 @@ export function HomepageSearchablePortal({
   };
 
   const applyCorrection = (correctedText: string) => {
+    hasSearchInteractedRef.current = true;
     const cleanText = correctedText.replace(/\b(\w+)(?:\s+\1\b)+/gi, '$1').trim();
     setCatalogueSearch(cleanText);
     setSearchQuery(cleanText);
@@ -1689,7 +1899,21 @@ export function HomepageSearchablePortal({
 
     if (effectiveTransactionType) {
       const ttLower = effectiveTransactionType.toLowerCase().trim();
-      if (ttLower.includes('rent') || ttLower.includes('lease')) {
+      const isPreleasedTx =
+        ttLower.includes('prelease') ||
+        ttLower.includes('pre-lease') ||
+        ttLower.includes('prerented') ||
+        ttLower.includes('pre-rent');
+      if (isPreleasedTx) {
+        if (!eightField.transactionClassification) {
+          list = list.filter((p) => {
+            const structuredTc = String(p.transactionClassification || p.dossier?.TransactionName || '')
+              .toLowerCase()
+              .replace(/[-_\s/]+/g, '');
+            return Boolean((p as any).isPreleased) || structuredTc.includes('prelease') || structuredTc.includes('prerent');
+          });
+        }
+      } else if (ttLower.includes('rent') || ttLower.includes('lease')) {
         list = list.filter((p) => {
           const lt = String(p.listingType || '').toLowerCase();
           return lt.includes('rent') || lt.includes('lease');
@@ -1942,7 +2166,7 @@ export function HomepageSearchablePortal({
       list.sort((a, b) => (b.status?.toLowerCase().includes('ready') ? 1 : 0) - (a.status?.toLowerCase().includes('ready') ? 1 : 0));
     }
     return list;
-  }, [initialProperties, properties, deferredQuery, selectedLocality, selectedBhk, selectedPriceRange, selectedStatus, selectedPurpose, selectedTransactionType, selectedDeveloper, sortBy]);
+  }, [initialProperties, properties, sqlSearchResult, deferredQuery, selectedLocality, selectedBhk, selectedPriceRange, selectedStatus, selectedPurpose, selectedTransactionType, selectedDeveloper, sortBy]);
 
   // Initial State Display Limits: 4 for Comparison Table
   const [showAllComparison, setShowAllComparison] = useState(false);
@@ -1990,6 +2214,7 @@ export function HomepageSearchablePortal({
     purpose?: string;
     transactionType?: string;
   }) => {
+    hasSearchInteractedRef.current = true;
     setIsSearching(true);
     setShowAllBlogs(false);
 
@@ -2005,6 +2230,21 @@ export function HomepageSearchablePortal({
     let qStatus = overrideParams?.status !== undefined ? overrideParams.status : selectedStatus;
     let qPurpose = overrideParams?.purpose !== undefined ? overrideParams.purpose : selectedPurpose;
     let qTransactionType = overrideParams?.transactionType !== undefined ? overrideParams.transactionType : selectedTransactionType;
+
+    if (
+      !qSearch.trim() &&
+      qLocality === 'All' &&
+      qBhk === 'All' &&
+      qPrice === 'All' &&
+      qStatus === 'All' &&
+      qPurpose === 'All' &&
+      qTransactionType === 'All' &&
+      selectedDeveloper === 'All'
+    ) {
+      resetFullSearchState();
+      setIsSearching(false);
+      return;
+    }
 
     const normalizedSearch = qSearch
       .replace(/[-_/\(\)\[\]]+/g, ' ')
@@ -2022,6 +2262,8 @@ export function HomepageSearchablePortal({
         qLocality = 'All';
         setSelectedBhk('All');
         setSelectedLocality('All');
+        searchAppliedFiltersRef.current.bhk = null;
+        searchAppliedFiltersRef.current.locality = null;
         setActiveResultTab('buyer_leads');
       } else {
         const parsedCriteria = parseQueryCriteria(normalizedSearch);
@@ -2056,9 +2298,11 @@ export function HomepageSearchablePortal({
         if (detectedBhk !== 'All') {
           qBhk = detectedBhk;
           setSelectedBhk(detectedBhk);
+          searchAppliedFiltersRef.current.bhk = detectedBhk;
         } else {
           qBhk = 'All';
           setSelectedBhk('All');
+          searchAppliedFiltersRef.current.bhk = null;
         }
 
         // Locality extraction
@@ -2076,11 +2320,20 @@ export function HomepageSearchablePortal({
         if (detectedLoc !== 'All') {
           qLocality = detectedLoc;
           setSelectedLocality(detectedLoc);
+          searchAppliedFiltersRef.current.locality = detectedLoc;
+        } else if (searchAppliedFiltersRef.current.locality && qLocality === searchAppliedFiltersRef.current.locality) {
+          qLocality = 'All';
+          setSelectedLocality('All');
+          searchAppliedFiltersRef.current.locality = null;
         }
 
         setActiveResultTab('properties');
       }
     }
+
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
 
     try {
       const params = new URLSearchParams();
@@ -2093,27 +2346,14 @@ export function HomepageSearchablePortal({
       if (qTransactionType && qTransactionType !== 'All') params.set('transactionType', qTransactionType);
 
       // Sync URL without page reload
-      if (typeof window !== 'undefined') {
-        const isMultiCatSearch = parseQueryCriteria(normalizedSearch).isMultiCategory;
-        const matchedCategorySlug = isMultiCatSearch ? null : findMatchingCategorySlug(qSearch);
-        if (
-          matchedCategorySlug &&
-          (!qLocality || qLocality === 'All') &&
-          (!qBhk || qBhk === 'All') &&
-          (!qPrice || qPrice === 'All') &&
-          (!qStatus || qStatus === 'All')
-        ) {
-          window.history.replaceState(null, '', `/${matchedCategorySlug}`);
-        } else {
-          const qs = params.toString();
-          const basePath = isDedicatedSearchPage ? '/properties' : '/';
-          window.history.replaceState(null, '', qs ? `${basePath}?${qs}` : basePath);
-        }
-      }
+      syncUrlForSearch(qSearch, qLocality, qBhk, qPrice, qStatus, qPurpose, qTransactionType, selectedDeveloper);
 
       // Fetch from search API
-      const res = await fetch(`/api/unified-search?${params.toString()}`);
+      const res = await fetch(`/api/unified-search?${params.toString()}`, {
+        signal: controller.signal
+      });
       const data = await res.json();
+      if (controller.signal.aborted) return;
 
       let fetchedProperties: PropertyItem[] = [];
       let fetchedDemands: BuyerDemandItem[] = [];
@@ -2138,30 +2378,41 @@ export function HomepageSearchablePortal({
         } else {
           setActiveResultTab('properties');
         }
-        setProperties(fetchedProperties);
-        setBuyerDemands(fetchedDemands);
         setSqlBuyerResult({ queryKey: syncKey, items: fetchedDemands });
       } else {
         setPhase2Data(null);
         setSqlSearchResult(null);
         const fallbackMatched = filterClientSide(qSearch, qLocality, qBhk, qPrice, qStatus, qPurpose, qTransactionType);
-        setProperties(fallbackMatched);
+        if (!initialProperties || initialProperties.length === 0) {
+          setProperties(fallbackMatched);
+        }
       }
 
       // Smooth scroll to results
       setTimeout(() => {
         document.getElementById('search-results-section')?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || controller.signal.aborted) return;
       console.log('Search fallback:', err);
       const fallbackMatched = filterClientSide(qSearch, qLocality, qBhk, qPrice, qStatus, qPurpose, qTransactionType);
-      setProperties(fallbackMatched);
+      if (!initialProperties || initialProperties.length === 0) {
+        setProperties(fallbackMatched);
+      }
     } finally {
-      setIsSearching(false);
+      if (!controller.signal.aborted) {
+        setIsSearching(false);
+      }
     }
   };
 
   const handleResetFilters = () => {
+    hasSearchInteractedRef.current = true;
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
+    searchAppliedFiltersRef.current = { locality: null, bhk: null, developer: null };
     setPhase2Data(null);
     setSqlSearchResult(null);
     setSqlBuyerResult(null);
@@ -2169,6 +2420,10 @@ export function HomepageSearchablePortal({
     setCatalogueSearch('');
     setActiveFilterQuery('');
     setCatalogueBuyerFilter('');
+    setIsSearchSuggestionsOpen(false);
+    setSearchSuggestions([]);
+    setDidYouMean(null);
+    setSelectedSuggestionIndex(-1);
     setSelectedLocality('All');
     setBuyerLocalityFilter('All');
     setSelectedBhk('All');
@@ -2179,7 +2434,8 @@ export function HomepageSearchablePortal({
     setSelectedPurpose('All');
     setSelectedTransactionType('All');
     setSortBy('price_low');
-    setProperties(initialProperties || []);
+    if (initialProperties && initialProperties.length > 0) setProperties(initialProperties);
+    if (initialBuyerDemands && initialBuyerDemands.length > 0) setBuyerDemands(initialBuyerDemands);
     setActiveResultTab('properties');
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', isDedicatedSearchPage ? '/properties' : '/');
@@ -2526,6 +2782,11 @@ export function HomepageSearchablePortal({
                   value={catalogueSearch}
                   onChange={(e) => {
                     const val = e.target.value;
+                    hasSearchInteractedRef.current = true;
+                    if (!val.trim()) {
+                      resetFullSearchState();
+                      return;
+                    }
                     setCatalogueSearch(val);
                     setSearchQuery(val);
                   }}
@@ -2549,14 +2810,7 @@ export function HomepageSearchablePortal({
                   <button
                     type="button"
                     onClick={() => {
-                      setCatalogueSearch('');
-                      setSearchQuery('');
-                      setActiveFilterQuery('');
-                      setCatalogueBuyerFilter('');
-                      setActiveResultTab('properties');
-                      setIsSearchSuggestionsOpen(false);
-                      setSearchSuggestions([]);
-                      setDidYouMean(null);
+                      resetFullSearchState();
                     }}
                     className="absolute right-2 sm:right-2.5 lg:right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 active:bg-zinc-200/80 w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold cursor-pointer transition"
                     title="Clear search"
@@ -2847,6 +3101,8 @@ export function HomepageSearchablePortal({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      hasSearchInteractedRef.current = true;
+                                      searchAppliedFiltersRef.current.developer = null;
                                       setSelectedDeveloper('All');
                                     }}
                                     className="text-amber-700 hover:text-black cursor-pointer font-black"
@@ -2929,6 +3185,8 @@ export function HomepageSearchablePortal({
                                         <button
                                           type="button"
                                           onClick={() => {
+                                            hasSearchInteractedRef.current = true;
+                                            searchAppliedFiltersRef.current.developer = null;
                                             setSelectedDeveloper('All');
                                             setActiveHeaderDropdown(null);
                                           }}
@@ -2949,6 +3207,8 @@ export function HomepageSearchablePortal({
                                             key={dev}
                                             type="button"
                                             onClick={() => {
+                                              hasSearchInteractedRef.current = true;
+                                              searchAppliedFiltersRef.current.developer = null;
                                               setSelectedDeveloper(isSelected ? 'All' : dev);
                                               setActiveHeaderDropdown(null);
                                             }}
@@ -2977,6 +3237,8 @@ export function HomepageSearchablePortal({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        hasSearchInteractedRef.current = true;
+                                        searchAppliedFiltersRef.current.developer = null;
                                         setSelectedDeveloper('All');
                                         setSortBy('relevance');
                                         setActiveHeaderDropdown(null);
@@ -3019,6 +3281,8 @@ export function HomepageSearchablePortal({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      hasSearchInteractedRef.current = true;
+                                      searchAppliedFiltersRef.current.locality = null;
                                       setSelectedLocality('All');
                                     }}
                                     className="text-amber-700 hover:text-black cursor-pointer font-black"
@@ -3093,6 +3357,8 @@ export function HomepageSearchablePortal({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        hasSearchInteractedRef.current = true;
+                                        searchAppliedFiltersRef.current.locality = null;
                                         setSelectedLocality('All');
                                         setActiveHeaderDropdown(null);
                                       }}
@@ -3113,6 +3379,8 @@ export function HomepageSearchablePortal({
                                         key={loc}
                                         type="button"
                                         onClick={() => {
+                                          hasSearchInteractedRef.current = true;
+                                          searchAppliedFiltersRef.current.locality = null;
                                           setSelectedLocality(isSelected ? 'All' : loc);
                                           setActiveHeaderDropdown(null);
                                         }}
@@ -3139,6 +3407,8 @@ export function HomepageSearchablePortal({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        hasSearchInteractedRef.current = true;
+                                        searchAppliedFiltersRef.current.locality = null;
                                         setSelectedLocality('All');
                                         if (['locality_asc', 'locality_desc'].includes(sortBy)) setSortBy('relevance');
                                         setActiveHeaderDropdown(null);
@@ -3182,6 +3452,8 @@ export function HomepageSearchablePortal({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      hasSearchInteractedRef.current = true;
+                                      searchAppliedFiltersRef.current.bhk = null;
                                       setSelectedBhk('All');
                                     }}
                                     className="text-amber-700 hover:text-black cursor-pointer font-black"
@@ -3273,6 +3545,8 @@ export function HomepageSearchablePortal({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        hasSearchInteractedRef.current = true;
+                                        searchAppliedFiltersRef.current.bhk = null;
                                         setSelectedBhk('All');
                                         setActiveHeaderDropdown(null);
                                       }}
@@ -3293,6 +3567,8 @@ export function HomepageSearchablePortal({
                                         key={t.value}
                                         type="button"
                                         onClick={() => {
+                                          hasSearchInteractedRef.current = true;
+                                          searchAppliedFiltersRef.current.bhk = null;
                                           setSelectedBhk(isSelected ? 'All' : t.value);
                                           setActiveHeaderDropdown(null);
                                         }}
@@ -3325,6 +3601,8 @@ export function HomepageSearchablePortal({
                                       <button
                                         type="button"
                                         onClick={() => {
+                                          hasSearchInteractedRef.current = true;
+                                          searchAppliedFiltersRef.current.bhk = null;
                                           setSelectedBhk('All');
                                           if (['typography_asc', 'typography_desc'].includes(sortBy)) {
                                             setSortBy('relevance');
@@ -3707,6 +3985,8 @@ export function HomepageSearchablePortal({
                         <button
                           type="button"
                           onClick={() => {
+                            hasSearchInteractedRef.current = true;
+                            searchAppliedFiltersRef.current = { locality: null, bhk: null, developer: null };
                             setSelectedLocality('All');
                             setSelectedBhk('All');
                             setSelectedStatus('All');

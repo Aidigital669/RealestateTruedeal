@@ -16,6 +16,7 @@ import {
 } from "@/lib/sql-8field-search";
 import { parseAreaToSqft } from "@/lib/excel-import-engine";
 import { executePhase2Search } from "@/lib/phase2-search-engine";
+import { detectQueryAutocorrect } from "@/lib/search-autocorrect";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -108,11 +109,51 @@ export async function GET(req: NextRequest) {
     const minPrice = searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : null;
     const maxPrice = searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : null;
 
-    const cleanSearch = rawSearch
+    const rawCleanSearch = rawSearch
       .replace(/[-_/\(\)\[\]]+/g, " ")
       .replace(/([a-z])([A-Z])/g, "$1 $2")
       .replace(/\s+/g, " ")
       .trim();
+
+    const explicitFields = {
+      transactionType,
+      propertyType: bhk,
+      bhk,
+      transactionClassification,
+      locality,
+      city,
+      minBuiltupArea,
+      maxBuiltupArea,
+      minCarpetArea,
+      maxCarpetArea,
+      minPrice,
+      maxPrice,
+      priceRange
+    };
+
+    const initialEightField = parseEightFieldRequirements(rawCleanSearch, explicitFields);
+    let cleanSearch = rawCleanSearch;
+    let eightField = initialEightField;
+
+    // Apply typo autocorrect when unknown keyword tokens are present so typos (e.g. "prelesae")
+    // resolve to structured 8-field constraints instead of falling back to unfiltered/zero rows.
+    if (
+      rawCleanSearch.length >= 3 &&
+      (initialEightField.keywords.length > 0 || !initialEightField.hasAnyConstraint)
+    ) {
+      const autocorrect = detectQueryAutocorrect(rawCleanSearch);
+      if (autocorrect.hasCorrection && autocorrect.correctedQuery.trim()) {
+        const correctedQuery = autocorrect.correctedQuery.trim();
+        const correctedEightField = parseEightFieldRequirements(correctedQuery, explicitFields);
+        if (
+          correctedEightField.keywords.length < initialEightField.keywords.length ||
+          (!initialEightField.hasAnyConstraint && correctedEightField.hasAnyConstraint)
+        ) {
+          cleanSearch = correctedQuery;
+          eightField = correctedEightField;
+        }
+      }
+    }
 
     let intent: "seller" | "buyer" | "both" = "both";
     let primaryView: "buyer_leads" | "properties" = "properties";
@@ -157,23 +198,7 @@ export async function GET(req: NextRequest) {
       primaryView = "properties";
     }
 
-    // 1. Parse all 8 structured SQL fields from search query & explicit params
-    const eightField = parseEightFieldRequirements(cleanSearch, {
-      transactionType,
-      propertyType: bhk,
-      bhk,
-      transactionClassification,
-      locality,
-      city,
-      minBuiltupArea,
-      maxBuiltupArea,
-      minCarpetArea,
-      maxCarpetArea,
-      minPrice,
-      maxPrice,
-      priceRange
-    });
-
+    // 1. Structured 8-field SQL criteria already parsed above (with typo autocorrect applied if needed)
     // Only call external Gemini when no deterministic 8-field constraint or buyer/seller rule was extracted
     if (cleanSearch.length > 2 && !eightField.hasAnyConstraint && !sellerMatch && !buyerMatch) {
       try {
