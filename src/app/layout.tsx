@@ -37,9 +37,9 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   icons: {
-    icon: "/LogoAnv-original.png",
-    shortcut: "/LogoAnv-original.png",
-    apple: "/LogoAnv-original.png",
+    icon: "/Logoo.jpeg",
+    shortcut: "/Logoo.jpeg",
+    apple: "/Logoo.jpeg",
   },
   openGraph: {
     title: "Anv Reealty | Luxury Real Estate & Verified Properties in Pune",

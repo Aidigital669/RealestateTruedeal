@@ -214,7 +214,7 @@ Return ONLY a valid JSON object matching this schema (no markdown, no backticks)
         bhk: p.bhk,
         status: p.status || "Ready to Move",
         sqft: p.sqft,
-        image: p.image || "/LogoAnv-original.png",
+        image: p.image || "/Logoo.jpeg",
         url: p.url || `/properties/${p.slug || p.id}`
       };
     });

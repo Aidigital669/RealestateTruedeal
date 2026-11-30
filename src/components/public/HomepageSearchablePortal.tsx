@@ -1125,8 +1125,15 @@ export function HomepageSearchablePortal({
 
     if (!rawSearchInput || hasSyncedBuyerSql) return list;
 
-    // Client fallback filter before SQL responds
-    return filterBuyerDemandsByQuery(list, rawSearchInput);
+    // Client fallback filter before SQL responds (with typo autocorrect fallback)
+    const directMatched = filterBuyerDemandsByQuery(list, rawSearchInput);
+    if (directMatched.length === 0 && rawSearchInput.length >= 3) {
+      const auto = detectQueryAutocorrect(rawSearchInput);
+      if (auto.hasCorrection && auto.correctedQuery.trim()) {
+        return filterBuyerDemandsByQuery(list, auto.correctedQuery.trim());
+      }
+    }
+    return directMatched;
   }, [deferredQuery, buyerDemands, sqlBuyerResult, catalogueBuyerFilter, buyerBhkFilter, buyerLocalityFilter, selectedLocality, selectedBhk, selectedPriceRange, selectedStatus, selectedPurpose, selectedTransactionType]);
 
   const sortedBuyerDemands = useMemo(() => {

@@ -130,7 +130,7 @@ export function CrmSidebar({
           >
             <div className="w-10 h-10 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center shrink-0 shadow-xs overflow-hidden group-hover:scale-105 transition-transform">
               <Image
-                src="/LogoAnv-original.png"
+                src="/Logoo.jpeg"
                 alt="ANV REEALTY"
                 width={40}
                 height={40}

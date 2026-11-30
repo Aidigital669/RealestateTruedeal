@@ -1034,7 +1034,177 @@ export function PropertyDetailPageClient({
                   </button>
                 )}
               </div>
+            </div>
 
+            {/* STICKY RIGHT COLUMN: SITE VISIT & INSTANT ENQUIRY / DESKTOP PRICE CARD */}
+            <div className="lg:col-span-4 space-y-5">
+              {/* SITE VISIT & ENQUIRY FORM */}
+              <div id="visit-booking-section" className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-zinc-800 scroll-mt-24">
+                <h3 className="text-lg sm:text-xl font-bold tracking-tight">Schedule Site Visit</h3>
+
+                {formSubmitted ? (
+                  <div className="mt-6 p-5 bg-emerald-950/80 border border-emerald-500/40 rounded-2xl text-center space-y-3 animate-in fade-in zoom-in-95">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                      <CheckCircle2 className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-base text-white">
+                        Your Site Visit Request is Confirmed!
+                      </h4>
+                      <p className="text-xs text-emerald-300 font-semibold mt-1">
+                        We will contact you shortly.
+                      </p>
+                    </div>
+
+                    {property.hideDirectContact === false && (
+                      <a
+                        href={getWhatsAppEnquiryUrl()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 bg-[#25D366] hover:bg-[#20bd5a] text-zinc-950 font-bold text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer mt-2"
+                      >
+                        <svg viewBox="0 0 32 32" className="w-4 h-4 fill-zinc-950" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
+                        </svg>
+                        <span>Connect with Advisor on WhatsApp</span>
+                      </a>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setFormSubmitted(false)}
+                      className="text-xs text-amber-400 hover:text-amber-300 font-bold underline pt-1 block mx-auto cursor-pointer"
+                    >
+                      Book Another Viewing / Modify
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitEnquiry} className="mt-5 space-y-3.5 text-xs">
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={clientName}
+                        onChange={(e) => setClientName(e.target.value)}
+                        placeholder="e.g. Rahul Mehta"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Contact Phone *</label>
+                      <input
+                        type="tel"
+                        required
+                        value={clientPhone}
+                        onChange={(e) => setClientPhone(e.target.value)}
+                        placeholder="+91 98200 00000"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Email Address</label>
+                      <input
+                        type="email"
+                        value={clientEmail}
+                        onChange={(e) => setClientEmail(e.target.value)}
+                        placeholder="name@company.com"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Preferred Timing Slot</label>
+                      <input
+                        type="text"
+                        value={preferredSlot}
+                        onChange={(e) => setPreferredSlot(e.target.value)}
+                        placeholder="e.g. This Saturday (04:00 PM)"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400 text-xs"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full mt-2 bg-[#b9974f] hover:bg-[#a4823d] text-zinc-950 font-black py-3.5 rounded-xl transition shadow-lg cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <span>{submitting ? 'Scheduling...' : 'Schedule Site Visit'}</span>
+                      <ArrowRight className="w-4 h-4 text-zinc-950" />
+                    </button>
+
+                    {/* Direct Connect & WhatsApp: Controlled by Admin/Seller */}
+                    {property.hideDirectContact === false && (
+                      <div className="space-y-4 pt-2 animate-in fade-in duration-200">
+                        <div className="relative flex items-center justify-center py-0.5">
+                          <div className="border-t border-zinc-800 w-full" />
+                          <span className="bg-zinc-950 px-2.5 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">or connect via</span>
+                          <div className="border-t border-zinc-800 w-full" />
+                        </div>
+
+                        <a
+                          href={getWhatsAppEnquiryUrl()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={handleWhatsAppEnquiryClick}
+                          className="w-full py-3 bg-[#25D366]/15 hover:bg-[#25D366] text-[#25D366] hover:text-zinc-950 border border-[#25D366]/40 hover:border-[#25D366] font-bold text-xs rounded-xl transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer shadow-sm hover:shadow-[0_4px_20px_rgba(37,211,102,0.25)]"
+                        >
+                          <svg
+                            viewBox="0 0 32 32"
+                            className="w-4 h-4 fill-current transition-transform duration-200 group-hover:scale-110"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
+                          </svg>
+                          <span>Enquire Directly on WhatsApp</span>
+                        </a>
+
+                        {/* Direct Advisor Desk */}
+                        <div className="pt-4 border-t border-zinc-800 flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">
+                              JD
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-white">Jennifer Desai</div>
+                              <div className="text-[10px] text-zinc-400">Senior Real Estate Advisor</div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={getWhatsAppEnquiryUrl()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-[#25D366] text-emerald-400 hover:text-zinc-950 border border-emerald-500/30 transition group"
+                              title="Direct WhatsApp Desk (+91 93730 20701)"
+                            >
+                              <svg viewBox="0 0 32 32" className="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
+                              </svg>
+                            </a>
+                            <a
+                              href="tel:+919373020701"
+                              className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-zinc-800 transition"
+                              title="Direct Phone Desk (+91 93730 20701)"
+                            >
+                              <Phone className="w-4 h-4" />
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* FULL-SCREEN WIDTH DOSSIER, STATS & TABS SECTION */}
+        <div className="w-full px-4 sm:px-6 lg:px-8 mt-6 space-y-4">
               {/* CORE STATS BAR */}
               {(() => {
                 const d = ((dossier || (property as any)?.dossier || {}) as Record<string, any>);
@@ -1077,7 +1247,7 @@ export function PropertyDetailPageClient({
                 if (stats.length === 0) return null;
 
                 return (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-zinc-200 shadow-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2 sm:gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-zinc-200 shadow-xs">
                     {stats.map((s, idx) => (
                       <div key={idx} className="p-2 sm:p-3 bg-zinc-50 rounded-xl border border-zinc-100 min-w-0">
                         <span className={`text-[10px] font-bold ${s.color || 'text-zinc-400'} uppercase tracking-wider block`}>{s.label}</span>
@@ -1624,173 +1794,6 @@ export function PropertyDetailPageClient({
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* STICKY RIGHT COLUMN: SITE VISIT & INSTANT ENQUIRY / DESKTOP PRICE CARD */}
-            <div className="lg:col-span-4 space-y-5">
-              {/* SITE VISIT & ENQUIRY FORM */}
-              <div id="visit-booking-section" className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-zinc-800 scroll-mt-24">
-                <h3 className="text-lg sm:text-xl font-bold tracking-tight">Schedule Site Visit</h3>
-
-                {formSubmitted ? (
-                  <div className="mt-6 p-5 bg-emerald-950/80 border border-emerald-500/40 rounded-2xl text-center space-y-3 animate-in fade-in zoom-in-95">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)]">
-                      <CheckCircle2 className="w-7 h-7" />
-                    </div>
-                    <div>
-                      <h4 className="font-extrabold text-base text-white">
-                        Your Site Visit Request is Confirmed!
-                      </h4>
-                      <p className="text-xs text-emerald-300 font-semibold mt-1">
-                        We will contact you shortly.
-                      </p>
-                    </div>
-
-                    {property.hideDirectContact === false && (
-                      <a
-                        href={getWhatsAppEnquiryUrl()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-2.5 bg-[#25D366] hover:bg-[#20bd5a] text-zinc-950 font-bold text-xs rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer mt-2"
-                      >
-                        <svg viewBox="0 0 32 32" className="w-4 h-4 fill-zinc-950" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
-                        </svg>
-                        <span>Connect with Advisor on WhatsApp</span>
-                      </a>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setFormSubmitted(false)}
-                      className="text-xs text-amber-400 hover:text-amber-300 font-bold underline pt-1 block mx-auto cursor-pointer"
-                    >
-                      Book Another Viewing / Modify
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSubmitEnquiry} className="mt-5 space-y-3.5 text-xs">
-                    <div>
-                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Full Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={clientName}
-                        onChange={(e) => setClientName(e.target.value)}
-                        placeholder="e.g. Rahul Mehta"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Contact Phone *</label>
-                      <input
-                        type="tel"
-                        required
-                        value={clientPhone}
-                        onChange={(e) => setClientPhone(e.target.value)}
-                        placeholder="+91 98200 00000"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Email Address</label>
-                      <input
-                        type="email"
-                        value={clientEmail}
-                        onChange={(e) => setClientEmail(e.target.value)}
-                        placeholder="name@company.com"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Preferred Timing Slot</label>
-                      <input
-                        type="text"
-                        value={preferredSlot}
-                        onChange={(e) => setPreferredSlot(e.target.value)}
-                        placeholder="e.g. This Saturday (04:00 PM)"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400 text-xs"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full mt-2 bg-[#b9974f] hover:bg-[#a4823d] text-zinc-950 font-black py-3.5 rounded-xl transition shadow-lg cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <span>{submitting ? 'Scheduling...' : 'Schedule Site Visit'}</span>
-                      <ArrowRight className="w-4 h-4 text-zinc-950" />
-                    </button>
-
-                    {/* Direct Connect & WhatsApp: Controlled by Admin/Seller */}
-                    {property.hideDirectContact === false && (
-                      <div className="space-y-4 pt-2 animate-in fade-in duration-200">
-                        <div className="relative flex items-center justify-center py-0.5">
-                          <div className="border-t border-zinc-800 w-full" />
-                          <span className="bg-zinc-950 px-2.5 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">or connect via</span>
-                          <div className="border-t border-zinc-800 w-full" />
-                        </div>
-
-                        <a
-                          href={getWhatsAppEnquiryUrl()}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={handleWhatsAppEnquiryClick}
-                          className="w-full py-3 bg-[#25D366]/15 hover:bg-[#25D366] text-[#25D366] hover:text-zinc-950 border border-[#25D366]/40 hover:border-[#25D366] font-bold text-xs rounded-xl transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer shadow-sm hover:shadow-[0_4px_20px_rgba(37,211,102,0.25)]"
-                        >
-                          <svg
-                            viewBox="0 0 32 32"
-                            className="w-4 h-4 fill-current transition-transform duration-200 group-hover:scale-110"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
-                          </svg>
-                          <span>Enquire Directly on WhatsApp</span>
-                        </a>
-
-                        {/* Direct Advisor Desk */}
-                        <div className="pt-4 border-t border-zinc-800 flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">
-                              JD
-                            </div>
-                            <div>
-                              <div className="text-xs font-bold text-white">Jennifer Desai</div>
-                              <div className="text-[10px] text-zinc-400">Senior Real Estate Advisor</div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <a
-                              href={getWhatsAppEnquiryUrl()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-[#25D366] text-emerald-400 hover:text-zinc-950 border border-emerald-500/30 transition group"
-                              title="Direct WhatsApp Desk (+91 93730 20701)"
-                            >
-                              <svg viewBox="0 0 32 32" className="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M16 2C8.28 2 2 8.28 2 16c0 2.66.75 5.15 2.05 7.29L2.3 29.7l6.63-1.74A13.9 13.9 0 0016 30c7.72 0 14-6.28 14-14S23.72 2 16 2zm8.17 19.83c-.34.96-1.7 1.76-2.76 1.99-.73.16-1.68.29-4.88-1.04-4.09-1.69-6.72-5.83-6.93-6.1-.2-.28-1.67-2.22-1.67-4.23s1.05-3.01 1.43-3.42c.38-.41.82-.51 1.1-.51.27 0 .55 0 .79.02.25.01.59-.1.92.7.34.82 1.16 2.83 1.26 3.04.1.2.17.44.03.71-.13.27-.2.44-.4.68-.2.24-.43.53-.61.71-.21.21-.43.44-.19.86.25.41 1.09 1.8 2.34 2.91 1.61 1.43 2.97 1.88 3.39 2.09.42.2.67.18.92-.1.25-.28 1.07-1.24 1.35-1.67.28-.43.56-.36.94-.22.38.14 2.42 1.14 2.83 1.35.41.2.69.31.79.48.1.18.1 1.02-.24 1.98z" />
-                              </svg>
-                            </a>
-                            <a
-                              href="tel:+919373020701"
-                              className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-zinc-800 transition"
-                              title="Direct Phone Desk (+91 93730 20701)"
-                            >
-                              <Phone className="w-4 h-4" />
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </form>
-                )}
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* MOBILE STICKY BOTTOM CONVERSION BAR */}

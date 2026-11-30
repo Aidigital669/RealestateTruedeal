@@ -275,7 +275,7 @@ export function CrmAuthGate({ onAuthenticated, initialMode = 'login' }: CrmAuthG
           <Link href="/" className="inline-flex items-center justify-center mb-2.5 group">
             <div className="w-14 h-14 rounded-2xl bg-zinc-950 p-2 border border-zinc-800 shadow-md group-hover:scale-105 transition-transform flex items-center justify-center">
               <Image
-                src="/LogoAnv-original.png"
+                src="/Logoo.jpeg"
                 alt="ANV REEALTY"
                 width={50}
                 height={50}
