@@ -153,7 +153,7 @@ export function PublicHeader() {
 
           <Link href="/" className="flex items-center gap-3 group shrink-0">
             <Image
-              src="/Logoo.jpeg"
+              src="/Logoo.png"
               alt="ANV REEALTY"
               width={160}
               height={60}

@@ -255,7 +255,7 @@ export function AuthInquiryModal({
           {/* Logo Badge */}
           <div className="relative inline-flex items-center justify-center mb-2">
             <Image
-              src="/Logoo.jpeg"
+              src="/Logoo.png"
               alt="ANV REEALTY"
               width={140}
               height={44}

@@ -40,7 +40,7 @@ export async function PublicFooter() {
           <div className="lg:col-span-1 space-y-4">
             <Link href="/" className="inline-block group">
               <Image
-                src="/Logoo.jpeg"
+                src="/Logoo.png"
                 alt="ANV REEALTY"
                 width={150}
                 height={46}

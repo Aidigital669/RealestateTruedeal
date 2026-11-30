@@ -150,7 +150,7 @@ export function SharePropertyModal({
           <div className="bg-zinc-50 rounded-2xl p-3 border border-zinc-200 flex gap-3.5 items-center">
             <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-zinc-200 border border-zinc-200">
               <Image
-                src={property.image || '/Logoo.jpeg'}
+                src={property.image || '/Logoo.png'}
                 alt={property.name}
                 fill
                 unoptimized
