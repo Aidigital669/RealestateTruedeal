@@ -202,6 +202,7 @@ export default async function DirectSlugPage({ params }: PageProps) {
             '@type': 'RealEstateAgent',
             name: 'ANV REEALTY',
             url: baseUrl,
+            logo: `${baseUrl}/Logoo.png`,
             telephone: '+91 93730 20701',
             address: {
               '@type': 'PostalAddress',

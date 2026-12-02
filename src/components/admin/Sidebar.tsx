@@ -157,13 +157,14 @@ export function Sidebar({
         {/* Brand Header */}
         <div className="h-18 px-5 border-b border-zinc-100 flex items-center justify-between">
           <Link href="/admin" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-zinc-950 flex items-center justify-center p-1 border border-zinc-800 shadow-xs shrink-0">
+            <div className="h-8 px-2 rounded-xl bg-white flex items-center justify-center border border-zinc-200 shadow-xs shrink-0">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={36}
-                height={36}
-                className="w-full h-full object-contain"
+                alt="TrueDeal Real Estate"
+                width={90}
+                height={29}
+                className="h-5 w-auto object-contain"
+                unoptimized
               />
             </div>
             <div>

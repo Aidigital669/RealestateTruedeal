@@ -11,7 +11,7 @@
  * 8. Expected Price (price / rent / ExpectedPrice / RentPM)
  */
 
-import { KNOWN_PUNE_LOCALITIES, parseBudgetAmounts } from './property-matching';
+import { KNOWN_PUNE_LOCALITIES, parseBudgetAmounts, stripNonAreaNumericTokens } from './property-matching';
 
 export interface AreaBounds {
   min: number | null;
@@ -121,7 +121,7 @@ export const CLASSIFICATION_RULES: { value: string; patterns: RegExp[] }[] = [
     value: 'New',
     patterns: [
       /^\s*(?:new|latest|fresh|newly)\s*$/i,
-      /\b(?:latest|fresh|newly|new\s*(?:project|projects|booking|launch|property|properties|office|shop|showroom|flat|apartment|villa|space|unit|listing)|brand\s*new|primary\s*sale)\b/i
+      /\b(?:latest|fresh|newly|new\s*(?:(?:commercial|residential|pre[-_\s]*leased)\s+)?(?:project|projects|booking|launch|property|properties|office|shop|showroom|flat|apartment|villa|space|unit|listing)|brand\s*new|primary\s*sale)\b/i
     ]
   }
 ];
@@ -211,9 +211,11 @@ const EXTRA_STOP_WORDS = new Set([
   'person', 'his', 'her', 'their', 'property', 'properties', 'project', 'projects', 'listing', 'listings', 'space', 'unit',
   'buyer', 'buyers', 'seller', 'sellers', 'client', 'clients', 'lead', 'leads', 'mandate', 'mandates', 'data', 'list', 'record', 'records',
   'units', 'available', 'area', 'areas', 'size', 'built', 'builtup', 'buildup', 'build', 'up', 'carpet',
-  'super', 'sqft', 'sq', 'ft', 'feet', 'price', 'expected', 'budget', 'cost', 'under', 'below',
+  'super', 'sqft', 'sqfts', 'sft', 'sq', 'ft', 'feet', 'foot', 'price', 'expected', 'budget', 'cost', 'under', 'below',
   'above', 'over', 'between', 'from', 'upto', 'within', 'min', 'max', 'more', 'less', 'than', 'approx',
-  'around', 'transaction', 'type', 'classification', 'class', 'locality', 'city', 'location',
+  'around', 'about', 'near', 'pls', 'plz', 'exact', 'perfect', 'other', 'any', 'best', 'good', 'top', 'prime',
+  'premises', 'premise', 'option', 'options', 'detail', 'details',
+  'transaction', 'type', 'classification', 'class', 'locality', 'city', 'location',
   'buy', 'buying', 'purchase', 'sale', 'sell', 'selling', 'rent', 'rental', 'renting', 'rented', 'lease', 'leases',
   'leasing', 'leased', 'joint', 'development', 'jv', 'new', 'newly', 'resale', 'pre', 'launch', 'launched', 'launching', 'prelaunch', 'prelaunched', 'upcoming', 'ready', 'move', 'soon',
   'preleased', 'prelease', 'preleases', 'prerent', 'prerented', 'rerented', 'tenanted', 'yield', 'roi',
@@ -238,6 +240,20 @@ const EXTRA_STOP_WORDS = new Set([
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function applyAreaModifier(
+  val: number,
+  aboveMod: string | undefined,
+  underMod: string | undefined,
+  text: string
+): AreaBounds {
+  if (aboveMod) return { min: val, max: null };
+  if (underMod) return { min: null, max: val };
+  if (/\b(?:around|approx(?:imately)?|near|about)\b/i.test(text)) {
+    return { min: Math.round(val * 0.85), max: Math.round(val * 1.15) };
+  }
+  return { min: val, max: val };
 }
 
 function parseLabeledArea(lower: string, labelPattern: string): AreaBounds {
@@ -363,6 +379,8 @@ export function parseEightFieldRequirements(
     }
     if (/\bcommercial\b/i.test(lower) && propertyTypes.length === 0) {
       propertyTypes.push('Commercial');
+    } else if (/\bresidential\b/i.test(lower) && propertyTypes.length === 0) {
+      propertyTypes.push('Residential');
     }
   }
 
@@ -453,7 +471,7 @@ export function parseEightFieldRequirements(
       carpetArea.max === null
     ) {
       const genRange = lower.match(
-        /(\d[\d,]*(?:\.\d+)?)\s*(?:to|-|–)\s*(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*ft|sqft|square\s*feet|sq\s*ft)/i
+        /(\d[\d,]*(?:\.\d+)?)\s*(?:to|-|–)\s*(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft)/i
       );
       if (genRange) {
         const a1 = parseFloat(genRange[1].replace(/,/g, ''));
@@ -463,14 +481,12 @@ export function parseEightFieldRequirements(
         }
       } else {
         const genMod = lower.match(
-          /(?:(above|over|min(?:imum)?|more\s*than|>=?)|(under|below|max(?:imum)?|upto|up\s*to|less\s*than|<=?))?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*ft|sqft|square\s*feet|sq\s*ft)\b/i
+          /(?:(above|over|min(?:imum)?|more\s*than|>=?)|(under|below|max(?:imum)?|upto|up\s*to|less\s*than|<=?))?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft)\b/i
         );
         if (genMod) {
           const val = parseFloat(genMod[3].replace(/,/g, ''));
           if (!isNaN(val) && val > 0) {
-            if (genMod[1]) genericArea = { min: val, max: null };
-            else if (genMod[2]) genericArea = { min: null, max: val };
-            else genericArea = { min: Math.round(val * 0.8), max: Math.round(val * 1.2) };
+            genericArea = applyAreaModifier(val, genMod[1], genMod[2], lower);
           }
         }
       }
@@ -499,10 +515,42 @@ export function parseEightFieldRequirements(
   if (q && expectedPrice.min === null && expectedPrice.max === null) {
     // Strip explicit area segments first so "2000 sqft" isn't confused as a raw rupee price
     const priceProbe = q
-      .replace(/\d[\d,]*(?:\.\d+)?\s*(?:to|-|–)\s*\d[\d,]*(?:\.\d+)?\s*(?:sq\.?\s*ft|sqft|sq\s*ft|carpet|super\s*built[-\s]*up|built[-\s]*up)/gi, ' ')
-      .replace(/\d[\d,]*(?:\.\d+)?\s*(?:sq\.?\s*ft|sqft|sq\s*ft|carpet|super\s*built[-\s]*up|built[-\s]*up)/gi, ' ');
+      .replace(/\d[\d,]*(?:\.\d+)?\s*(?:to|-|–)\s*\d[\d,]*(?:\.\d+)?\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft|carpet|super\s*built[-\s]*up|built[-\s]*up)/gi, ' ')
+      .replace(/\d[\d,]*(?:\.\d+)?\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft|carpet|super\s*built[-\s]*up|built[-\s]*up)/gi, ' ');
     const parsedBudget = parseBudgetAmounts(priceProbe);
     expectedPrice = { min: parsedBudget.minBudget, max: parsedBudget.maxBudget };
+  }
+
+  // Fallback for bare area numbers (e.g. "1700", "1700 in baner", "1500 to 2000", "above 1700")
+  if (
+    q &&
+    builtupArea.min === null &&
+    builtupArea.max === null &&
+    carpetArea.min === null &&
+    carpetArea.max === null &&
+    genericArea.min === null &&
+    genericArea.max === null
+  ) {
+    const bareAreaProbe = stripNonAreaNumericTokens(lower);
+
+    const bareRange = bareAreaProbe.match(/\b(\d[\d,]*(?:\.\d+)?)\s*(?:to|-|–)\s*(\d[\d,]*(?:\.\d+)?)\b/);
+    if (bareRange) {
+      const a1 = parseFloat(bareRange[1].replace(/,/g, ''));
+      const a2 = parseFloat(bareRange[2].replace(/,/g, ''));
+      if (!isNaN(a1) && !isNaN(a2) && a1 >= 50 && a2 >= 50 && Math.max(a1, a2) <= 5000000) {
+        genericArea = { min: Math.min(a1, a2), max: Math.max(a1, a2) };
+      }
+    } else {
+      const bareMod = bareAreaProbe.match(
+        /(?:(above|over|min(?:imum)?|more\s*than|>=?)|(under|below|max(?:imum)?|upto|up\s*to|less\s*than|<=?))?\s*\b(\d[\d,]*(?:\.\d+)?)\b/i
+      );
+      if (bareMod) {
+        const val = parseFloat(bareMod[3].replace(/,/g, ''));
+        if (!isNaN(val) && val >= 50 && val <= 5000000) {
+          genericArea = applyAreaModifier(val, bareMod[1], bareMod[2], bareAreaProbe);
+        }
+      }
+    }
   }
 
   // Residual distinctive project/building keywords
@@ -574,6 +622,9 @@ export function getPropertyTypeMatchTerms(label: string): string[] {
   }
   if (lower === 'commercial') {
     return ['office', 'commercial', 'shop', 'showroom', 'retail', 'restaurant', 'hotel', 'built to suit'];
+  }
+  if (lower === 'residential') {
+    return ['residential apartment', 'apartment', 'flat', 'residential bunglow', 'bunglow', 'bungalow', 'villa', 'row house', 'residential duplex', 'duplex', 'penthouse', 'residential'];
   }
   return [lower];
 }

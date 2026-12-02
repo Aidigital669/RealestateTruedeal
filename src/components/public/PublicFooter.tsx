@@ -38,13 +38,14 @@ export async function PublicFooter() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-12 border-b border-zinc-800/80">
           {/* Column 1: Brand & Institutional Overview */}
           <div className="lg:col-span-1 space-y-4">
-            <Link href="/" className="inline-block group">
+            <Link href="/" className="inline-flex items-center bg-white rounded-xl px-2.5 py-1.5 shadow-md group">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={150}
-                height={46}
-                className="h-10 w-auto object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-200"
+                alt="TrueDeal Real Estate"
+                width={130}
+                height={41}
+                className="h-7 sm:h-8 w-auto object-contain group-hover:scale-105 transition-transform duration-200"
+                unoptimized
               />
             </Link>
             <p className="text-xs text-zinc-400 leading-relaxed font-light">
@@ -182,6 +183,8 @@ export async function PublicFooter() {
             <span>Verified Portfolio</span>
             <span>·</span>
             <Link href="/privacy-policy" className="hover:text-zinc-300 transition">Privacy Policy</Link>
+            <span>·</span>
+            <Link href="/cookie-policy" className="hover:text-zinc-300 transition">Cookie Policy</Link>
             <span>·</span>
             <Link href="/terms" className="hover:text-zinc-300 transition">Terms of Service</Link>
             <span>·</span>

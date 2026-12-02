@@ -97,13 +97,14 @@ export default function AdminLoginPage() {
         <div className="text-center mb-6">
           {/* ANV Real Logo */}
           <Link href="/" className="inline-block group mb-3">
-            <div className="w-16 h-16 bg-zinc-950 rounded-2xl flex items-center justify-center p-2.5 mx-auto shadow-md border border-zinc-800 group-hover:scale-105 transition-transform">
+            <div className="bg-white rounded-2xl inline-flex items-center justify-center px-3 py-1.5 mx-auto shadow-md border border-zinc-200 group-hover:scale-105 transition-transform">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={56}
-                height={56}
-                className="w-full h-full object-contain"
+                alt="TrueDeal Real Estate"
+                width={130}
+                height={41}
+                className="h-7 sm:h-8 w-auto object-contain"
+                unoptimized
                 priority
               />
             </div>

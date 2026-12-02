@@ -128,13 +128,14 @@ export function CrmSidebar({
             onClick={() => { if (onMobileClose) onMobileClose(); }}
             className="flex items-center gap-3 group"
           >
-            <div className="w-10 h-10 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center shrink-0 shadow-xs overflow-hidden group-hover:scale-105 transition-transform">
+            <div className="h-8 px-1.5 rounded-lg bg-white border border-zinc-200 flex items-center justify-center shrink-0 shadow-xs overflow-hidden group-hover:scale-105 transition-transform">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={40}
-                height={40}
-                className="w-full h-full object-contain scale-[1.15]"
+                alt="TrueDeal Real Estate"
+                width={88}
+                height={28}
+                className="h-5 w-auto object-contain"
+                unoptimized
               />
             </div>
             {(!isCollapsed || mobileOpen) && (

@@ -1774,15 +1774,8 @@ export function HomepageSearchablePortal({
         list = list.filter((p) => {
           const full = `${p.configuration || ''} ${p.dossier?.PropertyTypeName || ''} ${p.bhk || ''} ${p.name || ''}`.toLowerCase();
           return (
-            /\b(?:office|coworking)\b/i.test(full) ||
-            full.includes('commercial office') ||
-            (p.isCommercial &&
-              !full.includes('shop') &&
-              !full.includes('showroom') &&
-              !full.includes('industrial') &&
-              !full.includes('factory') &&
-              !full.includes('warehouse') &&
-              !full.includes('hospital'))
+            /\b(?:office|coworking|workspace|it\s*park)\b/i.test(full) ||
+            full.includes('commercial office')
           );
         });
       } else if (lower.includes('penthouse')) {
@@ -2012,7 +2005,7 @@ export function HomepageSearchablePortal({
     const minAreaVal = eightField.genericArea.min ?? (criteria.minSqft ? criteria.minSqft * 0.8 : null);
     const maxAreaVal = eightField.genericArea.max ?? (criteria.maxSqft ? criteria.maxSqft * 1.2 : null);
     if (minAreaVal !== null || maxAreaVal !== null) {
-      list = list.filter((p) => {
+      const fitsAreaRange = (p: PropertyItem, minV: number | null, maxV: number | null) => {
         const cArea = p.carpetAreaNum || p.sqftNum || parseFloat(String(p.sqft || '').replace(/,/g, '')) || 0;
         const bArea =
           p.builtupAreaNum ||
@@ -2020,10 +2013,16 @@ export function HomepageSearchablePortal({
           0;
         const fits = (val: number) =>
           val > 0 &&
-          (minAreaVal === null || val >= minAreaVal) &&
-          (maxAreaVal === null || val <= maxAreaVal);
+          (minV === null || val >= minV) &&
+          (maxV === null || val <= maxV);
         return fits(cArea) || fits(bArea);
-      });
+      };
+      const exactFiltered = list.filter((p) => fitsAreaRange(p, minAreaVal, maxAreaVal));
+      if (exactFiltered.length === 0 && minAreaVal !== null && minAreaVal === maxAreaVal) {
+        list = list.filter((p) => fitsAreaRange(p, Math.round(minAreaVal * 0.85), Math.round(maxAreaVal * 1.15)));
+      } else {
+        list = exactFiltered;
+      }
     }
 
     // Filter by 8-field Property Type labels with word boundary checks (never false-match "hospital"/"shop" in random description text)

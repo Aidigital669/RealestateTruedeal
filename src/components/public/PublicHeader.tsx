@@ -154,10 +154,11 @@ export function PublicHeader() {
           <Link href="/" className="flex items-center gap-3 group shrink-0">
             <Image
               src="/Logoo.png"
-              alt="ANV REEALTY"
-              width={160}
-              height={60}
-              className="h-8 sm:h-11 w-auto object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-200"
+              alt="TrueDeal Real Estate"
+              width={140}
+              height={44}
+              className="h-8 sm:h-9 md:h-10 w-auto object-contain group-hover:scale-105 transition-transform duration-200"
+              unoptimized
               priority
             />
           </Link>
@@ -330,7 +331,7 @@ export function PublicHeader() {
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-2">
               Navigation Menu
             </div>
-            
+
             <div className="flex flex-col gap-2">
               <Link
                 href="/compare"
@@ -345,7 +346,7 @@ export function PublicHeader() {
                   <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px] font-bold">{compareList.length}</span>
                 )}
               </Link>
-              
+
               <Link
                 href="/saved"
                 onClick={(e) => { setMobileMenuOpen(false); handleSavedClick(e); }}
@@ -359,7 +360,7 @@ export function PublicHeader() {
                   <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px] font-bold">{savedCount}</span>
                 )}
               </Link>
-              
+
               {!currentUser ? (
                 <button
                   onClick={() => { setMobileMenuOpen(false); handleOpenAuth('login'); }}

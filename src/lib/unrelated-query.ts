@@ -49,9 +49,9 @@ export function isUnrelatedRealEstateQuery(input: string, hasChatHistory?: boole
     /^(?:who\s*are\s*you|what\s*(?:can|do)\s*you\s*do|help|help\s*me|contact|phone|call|email|whatsapp|address|location|office\s*address|where\s*is\s*your\s*office|support|thanks?|thank\s*you)\b/i.test(text);
   if (isGreetingOrIdentity) return false;
 
-  // 5. Conversational questions, qualifiers, and choices (e.g. "both", "self use", "investment", "tell me more")
+  // 5. Conversational questions, qualifiers, choices, and numeric area/size tokens (e.g. "1700", "2000 sqft")
   const isConversationalDialogue =
-    /\b(?:both|either|self\s*use|own\s*use|for\s*myself|for\s*my\s*own|end\s*user|investment|invest|rental|lease|pre[-_\s]*leased|tell\s*me|explain|how|what|when|where|why|which|can\s*you|could\s*you|would\s*you|details|more|info|information|option\s*[1-3]|\d)\b/i.test(text);
+    /\b(?:both|either|self\s*use|own\s*use|for\s*myself|for\s*my\s*own|end\s*user|investment|invest|rental|lease|pre[-_\s]*leased|tell\s*me|explain|how|what|when|where|why|which|can\s*you|could\s*you|would\s*you|details|more|info|information|option\s*[1-3]|\d{1,5}(?:\.\d+)?)\b/i.test(text);
   if (isConversationalDialogue) return false;
 
   // 6. Clear real estate typologies, features, or property terms

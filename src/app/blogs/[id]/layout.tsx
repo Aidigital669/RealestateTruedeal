@@ -29,7 +29,7 @@ export async function generateMetadata({
           title: blog.title,
           description: cleanDesc,
           url: canonicalUrl,
-          images: blog.image ? [{ url: blog.image }] : [],
+          images: blog.image ? [{ url: blog.image }] : [{ url: `${baseUrl}/Logoo.png` }],
           type: 'article',
           siteName: 'ANV REEALTY',
         },
@@ -37,7 +37,7 @@ export async function generateMetadata({
           card: 'summary_large_image',
           title: blog.title,
           description: cleanDesc,
-          images: blog.image ? [blog.image] : [],
+          images: blog.image ? [blog.image] : [`${baseUrl}/Logoo.png`],
         }
       };
     }

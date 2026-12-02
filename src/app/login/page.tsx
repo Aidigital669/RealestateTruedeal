@@ -183,13 +183,14 @@ function LoginContent() {
         {/* Brand Header */}
         <div className="text-center mb-6">
           <Link href="/" className="inline-flex items-center justify-center gap-2 mb-3 group">
-            <div className="bg-zinc-950 p-2 rounded-2xl border border-zinc-800 shadow-md group-hover:scale-105 transition-transform">
+            <div className="bg-white px-3 py-1.5 rounded-2xl border border-zinc-200 shadow-md group-hover:scale-105 transition-transform">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={150}
-                height={48}
-                className="h-10 w-auto object-contain"
+                alt="TrueDeal Real Estate"
+                width={145}
+                height={46}
+                className="h-8 sm:h-9 w-auto object-contain"
+                unoptimized
                 priority
               />
             </div>

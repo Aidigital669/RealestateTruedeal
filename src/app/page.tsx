@@ -19,6 +19,14 @@ export const metadata: Metadata = {
     description: "Explore curated luxury residential apartments, penthouses, and Grade-A commercial spaces in Pune with direct title verification and bespoke advisory.",
     url: `${baseUrl}/`,
     siteName: "ANV REEALTY",
+    images: [
+      {
+        url: `${baseUrl}/Logoo.png`,
+        width: 416,
+        height: 132,
+        alt: "TrueDeal Real Estate",
+      },
+    ],
     type: "website",
     locale: "en_IN",
   },

@@ -46,8 +46,22 @@ export const metadata: Metadata = {
     description: "Pune's premier luxury real estate advisory and verified buyer-seller marketplace.",
     url: baseUrl,
     siteName: "ANV REEALTY",
+    images: [
+      {
+        url: "/Logoo.png",
+        width: 416,
+        height: 132,
+        alt: "TrueDeal Real Estate",
+      },
+    ],
     locale: "en_IN",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Anv Reealty | Luxury Real Estate & Verified Properties in Pune",
+    description: "Pune's premier luxury real estate advisory and verified buyer-seller marketplace.",
+    images: ["/Logoo.png"],
   },
   robots: {
     index: true,

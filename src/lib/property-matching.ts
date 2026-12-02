@@ -255,6 +255,25 @@ export const KNOWN_PUNE_LOCALITIES = [
  * Extracts numeric budget bounds (in INR) from user search text
  * Handles expressions like "under 2 cr", "below 1.5 crore", "between 2 and 4 cr", "budget 80 lakh", "range 1 to 2 cr", "under 50k"
  */
+/**
+ * Strips BHK numbers, address/sector/floor numbers, and currency/budget numbers so remaining bare numbers can safely be interpreted as Sq.Ft. area.
+ */
+export function stripNonAreaNumericTokens(lowerText: string): string {
+  return lowerText
+    .replace(/\b[1-9](?:\.5)?\s*(?:bhk|bed|bedroom|bedrooms)s?\b/gi, ' ')
+    .replace(/\b(?:sector|phase|wing|tower|floor|flat|unit|plot|sr\.?|survey|pin|pincode|no\.?)\s*#?\s*\d+\b/gi, ' ')
+    .replace(
+      /(?:above|over|min(?:imum)?|more\s*than|under|below|max(?:imum)?|upto|up\s*to|less\s*than|within|budget|price|rent|rs\.?|₹|inr|>=?|<=?)?\s*\d[\d,]*(?:\.\d+)?\s*(?:to|-|–)\s*\d[\d,]*(?:\.\d+)?\s*(?:cr|crore|crores|lakh|lakhs|lac|lacs|l|k|th|thousand)\b/gi,
+      ' '
+    )
+    .replace(
+      /(?:above|over|min(?:imum)?|more\s*than|under|below|max(?:imum)?|upto|up\s*to|less\s*than|within|budget|price|rent|rs\.?|₹|inr|>=?|<=?)?\s*\d[\d,]*(?:\.\d+)?\s*(?:cr|crore|crores|lakh|lakhs|lac|lacs|l|k|th|thousand)\b/gi,
+      ' '
+    )
+    .replace(/(?:rs\.?|₹|inr)\s*\d[\d,]*(?:\.\d+)?/gi, ' ')
+    .replace(/(?:under|below|upto|up\s*to|within|budget|price|rent|<=?)\s*\d{5,10}\b/gi, ' ');
+}
+
 export function parseBudgetAmounts(text: string): { minBudget: number | null; maxBudget: number | null } {
   if (!text) return { minBudget: null, maxBudget: null };
   const lower = text.toLowerCase().replace(/,/g, '');
@@ -652,19 +671,31 @@ export function parseQueryCriteria(queryText: string, conversationContext?: stri
     transactionType = 'sale';
   }
 
-  // Sq.Ft. Area Range or Amount Extraction (e.g. "870-900 Sq.Ft.", "1200 sqft")
+  // Sq.Ft. Area Range or Amount Extraction (e.g. "870-900 Sq.Ft.", "1200 sqft", bare "1700" / "2000 commercial property")
   let minSqft: number | null = null;
   let maxSqft: number | null = null;
-  const sqftRangeMatch = lowerQuery.match(/(\d+(?:\.\d+)?)\s*(?:[-–to]+)\s*(\d+(?:\.\d+)?)\s*(?:sqft|sq\.ft|square\s*feet|sq\s*ft)?/i);
-  if (sqftRangeMatch && lowerQuery.includes('sq')) {
-    minSqft = parseFloat(sqftRangeMatch[1]);
-    maxSqft = parseFloat(sqftRangeMatch[2]);
+  const sqftRangeMatch = lowerQuery.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:[-–]|to)\s*(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft)?/i);
+  if (sqftRangeMatch && /(?:sqft|sq\.?\s*ft|sq\.?\s*feet|square\s*feet|sft)/i.test(lowerQuery)) {
+    minSqft = parseFloat(sqftRangeMatch[1].replace(/,/g, ''));
+    maxSqft = parseFloat(sqftRangeMatch[2].replace(/,/g, ''));
   } else {
-    const singleSqftMatch = lowerQuery.match(/(\d+(?:\.\d+)?)\s*(?:sqft|sq\.ft|square\s*feet|sq\s*ft)/i);
+    const singleSqftMatch = lowerQuery.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:sq\.?\s*(?:ft|feet)\.?|sqft|square\s*feet?|sft)\b/i);
     if (singleSqftMatch) {
-      const val = parseFloat(singleSqftMatch[1]);
-      minSqft = Math.round(val * 0.85);
-      maxSqft = Math.round(val * 1.15);
+      const val = parseFloat(singleSqftMatch[1].replace(/,/g, ''));
+      if (!isNaN(val) && val > 0) {
+        minSqft = val;
+        maxSqft = val;
+      }
+    } else {
+      const bareSqftProbe = stripNonAreaNumericTokens(lowerQuery);
+      const bareSingle = bareSqftProbe.match(/\b(\d[\d,]*(?:\.\d+)?)\b/);
+      if (bareSingle) {
+        const val = parseFloat(bareSingle[1].replace(/,/g, ''));
+        if (!isNaN(val) && val >= 50 && val <= 5000000) {
+          minSqft = val;
+          maxSqft = val;
+        }
+      }
     }
   }
 
@@ -782,10 +813,10 @@ export function scorePropertyMatch(
       if (intent === 'healthcare_hospital') return pTypology === 'healthcare_hospital';
       if (intent === 'industrial') return pTypology === 'industrial';
       if (intent === 'commercial_office') {
-        const isOfficeDirect = pTypology === 'commercial_office' || titleAndDesc.includes('office') || titleAndDesc.includes('workspace') || titleAndDesc.includes('it park');
-        const isShopOrRetail = (pTypology === 'commercial_shop' || pTypology === 'commercial_showroom') && !titleAndDesc.includes('office');
+        const isOfficeDirect = pTypology === 'commercial_office' || /\b(?:office|workspace|it\s*park|coworking)\b/i.test(titleAndDesc);
+        const isShopOrRetail = (pTypology === 'commercial_shop' || pTypology === 'commercial_showroom') && !/\boffice\b/i.test(titleAndDesc);
         if (isShopOrRetail) return false;
-        return isOfficeDirect || (pTypology === 'preleased' && (titleAndDesc.includes('office') || titleAndDesc.includes('commercial')));
+        return isOfficeDirect || (pTypology === 'preleased' && /\boffice\b/i.test(titleAndDesc));
       }
       if (intent === 'commercial_showroom') {
         return (
@@ -926,18 +957,28 @@ export function scorePropertyMatch(
     }
   }
 
-  // 3c. SQ.FT. MATCHING
+  // 3c. SQ.FT. MATCHING (checks Carpet, SqFt, Built-up, and Super Built-up Area)
   if (criteria.minSqft || criteria.maxSqft) {
-    const pSqft = (prop as any).sqftNum || (prop as any).sqft_num || (typeof (prop as any).sqft === 'number' ? (prop as any).sqft : parseFloat(String((prop as any).sqft || '').replace(/,/g, '')) || 0);
-    if (pSqft > 0) {
-      if (criteria.minSqft && criteria.maxSqft) {
-        if (pSqft >= criteria.minSqft * 0.85 && pSqft <= criteria.maxSqft * 1.15) {
-          score += 300; // Major boost for matching exact size range!
-        } else {
-          const mid = (criteria.minSqft + criteria.maxSqft) / 2;
-          const diff = Math.abs(pSqft - mid) / mid;
-          if (diff > 0.3) score -= 150;
-        }
+    const cSqft =
+      (prop as any).sqftNum ||
+      (prop as any).carpetAreaNum ||
+      (prop as any).sqft_num ||
+      (typeof (prop as any).sqft === 'number' ? (prop as any).sqft : parseFloat(String((prop as any).sqft || '').replace(/,/g, '')) || 0);
+    const bSqft =
+      (prop as any).builtupAreaNum ||
+      parseFloat(String(pDossier.BuiltAreaName || pDossier.SuperAreaName || '').replace(/,/g, '')) ||
+      0;
+    const areaCandidates = [cSqft, bSqft].filter((v) => v > 0);
+    if (areaCandidates.length > 0 && criteria.minSqft && criteria.maxSqft) {
+      const exactMatch = areaCandidates.some((v) => v >= criteria.minSqft! && v <= criteria.maxSqft!);
+      const nearMatch = areaCandidates.some((v) => v >= criteria.minSqft! * 0.85 && v <= criteria.maxSqft! * 1.15);
+      const looseMatch = areaCandidates.some((v) => v >= criteria.minSqft! * 0.75 && v <= criteria.maxSqft! * 1.25);
+      if (exactMatch) {
+        score += 450;
+      } else if (nearMatch) {
+        score += 220;
+      } else if (!looseMatch) {
+        return -999; // Disqualify wildly mismatched sizes (e.g. 26,000 Sq.Ft. for a 2,000 query)
       }
     }
   }

@@ -352,27 +352,52 @@ export async function GET(req: NextRequest) {
       eightField.keywords.length > 0
     );
     if (finalRows.length === 0 && eightField.hasAnyConstraint && hasRelaxableConstraint) {
-      const relaxedCriteria = {
-        ...eightField,
-        builtupArea: { min: null, max: null },
-        carpetArea: { min: null, max: null },
-        genericArea: { min: null, max: null },
-        expectedPrice: {
-          min: eightField.expectedPrice.min ? Math.round(eightField.expectedPrice.min * 0.75) : null,
-          max: eightField.expectedPrice.max ? Math.round(eightField.expectedPrice.max * 1.25) : null
-        },
-        keywords: []
-      };
-      const relaxedFilter = buildEightFieldWhereClause(relaxedCriteria, {
-        includeStatus: status,
-        includePurpose: purpose
-      });
-      const relaxedRows = await executeEightFieldSqlRows(relaxedFilter.whereSql, relaxedFilter.params, 60);
-      if (relaxedRows.length > 0) {
-        finalRows = relaxedRows;
-        finalFacets = await fetchEightFieldGroupByFacets(relaxedFilter.whereSql, relaxedFilter.params);
-        isFallbackActivated = true;
-        fallbackBanner = `Exact 8-field combination had 0 exact matches — showing ${relaxedRows.length} closest SQL matches with ±25% relaxed budget & area tolerances.`;
+      // First, if an exact single-number Sq.Ft. search found 0 exact rows, try ±15% closest area matches while preserving other filters
+      if (eightField.genericArea.min !== null && eightField.genericArea.min === eightField.genericArea.max) {
+        const targetSqft = eightField.genericArea.min;
+        const areaRelaxedCriteria = {
+          ...eightField,
+          genericArea: {
+            min: Math.round(targetSqft * 0.85),
+            max: Math.round(targetSqft * 1.15)
+          }
+        };
+        const areaFilter = buildEightFieldWhereClause(areaRelaxedCriteria, {
+          includeStatus: status,
+          includePurpose: purpose
+        });
+        const areaRows = await executeEightFieldSqlRows(areaFilter.whereSql, areaFilter.params, 200);
+        if (areaRows.length > 0) {
+          finalRows = areaRows;
+          finalFacets = await fetchEightFieldGroupByFacets(areaFilter.whereSql, areaFilter.params);
+          isFallbackActivated = true;
+          fallbackBanner = `No exact ${targetSqft} Sq.Ft. matches found — showing ${areaRows.length} closest properties within ±15% area range.`;
+        }
+      }
+
+      if (finalRows.length === 0) {
+        const relaxedCriteria = {
+          ...eightField,
+          builtupArea: { min: null, max: null },
+          carpetArea: { min: null, max: null },
+          genericArea: { min: null, max: null },
+          expectedPrice: {
+            min: eightField.expectedPrice.min ? Math.round(eightField.expectedPrice.min * 0.75) : null,
+            max: eightField.expectedPrice.max ? Math.round(eightField.expectedPrice.max * 1.25) : null
+          },
+          keywords: []
+        };
+        const relaxedFilter = buildEightFieldWhereClause(relaxedCriteria, {
+          includeStatus: status,
+          includePurpose: purpose
+        });
+        const relaxedRows = await executeEightFieldSqlRows(relaxedFilter.whereSql, relaxedFilter.params, 60);
+        if (relaxedRows.length > 0) {
+          finalRows = relaxedRows;
+          finalFacets = await fetchEightFieldGroupByFacets(relaxedFilter.whereSql, relaxedFilter.params);
+          isFallbackActivated = true;
+          fallbackBanner = `Exact 8-field combination had 0 exact matches — showing ${relaxedRows.length} closest SQL matches with ±25% relaxed budget & area tolerances.`;
+        }
       }
     }
 

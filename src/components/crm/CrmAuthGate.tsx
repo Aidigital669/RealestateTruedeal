@@ -273,13 +273,14 @@ export function CrmAuthGate({ onAuthenticated, initialMode = 'login' }: CrmAuthG
         {/* Top Brand Header */}
         <div className="text-center mb-5">
           <Link href="/" className="inline-flex items-center justify-center mb-2.5 group">
-            <div className="w-14 h-14 rounded-2xl bg-zinc-950 p-2 border border-zinc-800 shadow-md group-hover:scale-105 transition-transform flex items-center justify-center">
+            <div className="rounded-2xl bg-white px-3 py-1.5 border border-zinc-200 shadow-md group-hover:scale-105 transition-transform inline-flex items-center justify-center">
               <Image
                 src="/Logoo.png"
-                alt="ANV REEALTY"
-                width={50}
-                height={50}
-                className="w-full h-full object-contain"
+                alt="TrueDeal Real Estate"
+                width={130}
+                height={41}
+                className="h-7 sm:h-8 w-auto object-contain"
+                unoptimized
                 priority
               />
             </div>

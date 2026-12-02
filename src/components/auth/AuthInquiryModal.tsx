@@ -253,13 +253,14 @@ export function AuthInquiryModal({
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-24 bg-amber-500/20 blur-2xl pointer-events-none" />
 
           {/* Logo Badge */}
-          <div className="relative inline-flex items-center justify-center mb-2">
+          <div className="relative inline-flex items-center justify-center bg-white rounded-xl px-2.5 py-1.5 shadow-md mb-2.5">
             <Image
               src="/Logoo.png"
-              alt="ANV REEALTY"
-              width={140}
-              height={44}
-              className="h-10 w-auto object-contain drop-shadow-md"
+              alt="TrueDeal Real Estate"
+              width={130}
+              height={41}
+              className="h-7 sm:h-8 w-auto object-contain"
+              unoptimized
             />
           </div>
           <p className="text-[11px] text-amber-200/90 font-medium tracking-wide">
