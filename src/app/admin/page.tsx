@@ -132,6 +132,7 @@ export default function AdminPage() {
   const [deleteAllModalOpen, setDeleteAllModalOpen] = useState(false);
   const [tempSafeIds, setTempSafeIds] = useState<Set<number | string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [isTogglingSafeAll, setIsTogglingSafeAll] = useState(false);
   const [deleteAllSearch, setDeleteAllSearch] = useState('');
 
   // Search filter states for sub-views
@@ -598,6 +599,42 @@ export default function AdminPage() {
     } catch (err: any) {
       showToast(err.message || 'Error updating safe status');
       fetchAllAdminData();
+    }
+  };
+
+  const handleSafeAllProperties = async () => {
+    if (propertiesList.length === 0 || isTogglingSafeAll) return;
+    const allCurrentlySafe = propertiesList.every((p) => Boolean(p.isSafe));
+    const targetSafe = !allCurrentlySafe;
+    if (allCurrentlySafe && !confirm(`All ${propertiesList.length} properties are currently marked SAFE. Remove Safe protection from all properties?`)) {
+      return;
+    }
+
+    setIsTogglingSafeAll(true);
+    setPropertiesList((prev) => prev.map((item) => ({ ...item, isSafe: targetSafe })));
+    try {
+      const res = await fetch('/api/admin/properties/safe-all', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isSafe: targetSafe })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(
+          targetSafe
+            ? `🛡️ All ${propertiesList.length} properties are now marked SAFE and protected from deletion!`
+            : `Removed Safe protection from all properties.`
+        );
+        fetchAllAdminData();
+      } else {
+        showToast(data.error || 'Failed to update Safe All status');
+        fetchAllAdminData();
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Error updating Safe All status');
+      fetchAllAdminData();
+    } finally {
+      setIsTogglingSafeAll(false);
     }
   };
 
@@ -1117,6 +1154,25 @@ export default function AdminPage() {
                       <span>⚡ AI Buyer Matcher</span>
                     </button>
                   )}
+                  {propertiesList.length > 0 && (() => {
+                    const allSafe = propertiesList.every((p) => Boolean(p.isSafe));
+                    return (
+                      <button
+                        type="button"
+                        onClick={handleSafeAllProperties}
+                        disabled={isTogglingSafeAll}
+                        className={`flex items-center gap-1.5 px-3 py-2 border transition rounded-lg text-xs font-bold cursor-pointer shadow-2xs disabled:opacity-60 ${
+                          allSafe
+                            ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400'
+                        }`}
+                        title={allSafe ? 'All properties are Safe. Click to remove Safe protection.' : 'Mark all properties as Safe and protected from deletion'}
+                      >
+                        <ShieldCheck className={`w-3.5 h-3.5 ${allSafe ? 'text-white' : 'text-emerald-600'}`} />
+                        <span>{isTogglingSafeAll ? 'Updating...' : allSafe ? 'All Safe ✓' : 'Safe All'}</span>
+                      </button>
+                    );
+                  })()}
                   {propertiesList.length > 0 && (
                     <button
                       type="button"

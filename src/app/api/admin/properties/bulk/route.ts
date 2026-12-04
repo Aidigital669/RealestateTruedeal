@@ -977,11 +977,12 @@ export async function DELETE(req: NextRequest) {
     }
 
     // 2. Also check any property marked as safe in DB
-    const allProps = await query(`SELECT id, description FROM "Property";`);
+    const allProps = await query(`SELECT id, description, "dossierData" FROM "Property";`);
     for (const p of allProps) {
       const { dossier } = parseDossierData(p.description || '');
       const numId = Number(p.id);
-      if (dossier.isSafe && !keepSafeIds.includes(numId)) {
+      const isMarkedSafe = Boolean(p.dossierData?.isSafe || dossier.isSafe);
+      if (isMarkedSafe && !keepSafeIds.includes(numId)) {
         keepSafeIds.push(numId);
       }
     }

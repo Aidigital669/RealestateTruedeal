@@ -214,6 +214,7 @@ export default function SavedPropertiesPage() {
     clearSavedExcept,
     isSafeSaved,
     toggleSafeSaved,
+    setAllSafeSaved,
     currentUser
   } = useSavedProperties();
   const { isInCompare, toggleCompare } = usePropertyComparison();
@@ -485,6 +486,34 @@ export default function SavedPropertiesPage() {
                       <Share2 className="w-3.5 h-3.5 text-zinc-500" />
                       <span className="hidden sm:inline">Share</span>
                     </button>
+
+                    {(() => {
+                      const allSavedSafe =
+                        savedPropertiesRaw.length > 0 &&
+                        savedPropertiesRaw.every((p) => isSafeSaved(p.id));
+                      return (
+                        <button
+                          onClick={() => {
+                            const ids = savedPropertiesRaw.map((p) => p.id);
+                            setAllSafeSaved(ids, !allSavedSafe);
+                            showToast(
+                              !allSavedSafe
+                                ? `🛡️ All ${ids.length} saved properties marked SAFE!`
+                                : 'Removed Safe protection from saved properties.'
+                            );
+                          }}
+                          className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                            allSavedSafe
+                              ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
+                              : 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-800'
+                          }`}
+                          title={allSavedSafe ? 'All saved properties are Safe. Click to remove Safe.' : 'Mark all saved properties as Safe'}
+                        >
+                          <ShieldCheck className={`w-3.5 h-3.5 ${allSavedSafe ? 'text-white' : 'text-emerald-600'}`} />
+                          <span className="hidden sm:inline">{allSavedSafe ? 'All Safe ✓' : 'Safe All'}</span>
+                        </button>
+                      );
+                    })()}
 
                     <button
                       onClick={() => {

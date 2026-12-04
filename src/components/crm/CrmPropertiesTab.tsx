@@ -42,6 +42,7 @@ export function CrmPropertiesTab() {
   const [isExcelOpen, setIsExcelOpen] = useState(false);
   const [isDeleteAllOpen, setIsDeleteAllOpen] = useState(false);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [isTogglingSafeAll, setIsTogglingSafeAll] = useState(false);
   const [tempSafeIds, setTempSafeIds] = useState<Set<number | string>>(new Set());
   const [modalSearchTerm, setModalSearchTerm] = useState('');
   const [showPropertySelector, setShowPropertySelector] = useState(true);
@@ -142,6 +143,43 @@ export function CrmPropertiesTab() {
     } catch (e: any) {
       console.error(e);
       fetchProperties();
+    }
+  };
+
+  const handleSafeAllProperties = async () => {
+    if (properties.length === 0 || isTogglingSafeAll) return;
+    const allCurrentlySafe = properties.every((p) => Boolean(p.isSafe));
+    const targetSafe = !allCurrentlySafe;
+    if (allCurrentlySafe && !confirm(`All ${properties.length} properties are currently SAFE. Remove Safe protection from all properties?`)) {
+      return;
+    }
+
+    setIsTogglingSafeAll(true);
+    setProperties((prev) => prev.map((p) => ({ ...p, isSafe: targetSafe })));
+    try {
+      const res = await fetch('/api/admin/properties/safe-all', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isSafe: targetSafe })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNotificationMsg(
+          targetSafe
+            ? `🛡️ All ${properties.length} properties are now marked SAFE & protected from deletion!`
+            : `Safe protection removed from all properties.`
+        );
+        setTimeout(() => setNotificationMsg(null), 4000);
+        fetchProperties();
+      } else {
+        alert(data.error || 'Failed to update Safe All status');
+        fetchProperties();
+      }
+    } catch (e: any) {
+      console.error(e);
+      fetchProperties();
+    } finally {
+      setIsTogglingSafeAll(false);
     }
   };
 
@@ -345,6 +383,27 @@ export function CrmPropertiesTab() {
 
           {/* Action Buttons: Responsive & Flex-wrapped so NO button is ever cut off */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Safe All Button */}
+            {properties.length > 0 && (() => {
+              const allSafe = properties.every((p) => Boolean(p.isSafe));
+              return (
+                <button
+                  type="button"
+                  onClick={handleSafeAllProperties}
+                  disabled={isTogglingSafeAll}
+                  className={`flex items-center gap-1.5 px-3 py-2 border rounded-xl text-xs font-semibold transition cursor-pointer shadow-2xs whitespace-nowrap disabled:opacity-60 ${
+                    allSafe
+                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  }`}
+                  title={allSafe ? 'All properties are Safe. Click to remove Safe protection.' : 'Mark all properties as Safe & protected from deletion'}
+                >
+                  <ShieldCheck className={`w-3.5 h-3.5 ${allSafe ? 'text-white' : 'text-emerald-600'}`} />
+                  <span>{isTogglingSafeAll ? 'Updating...' : allSafe ? 'All Safe ✓' : 'Safe All'}</span>
+                </button>
+              );
+            })()}
+
             {/* Delete All Button (Danger) */}
             {properties.length > 0 && (
               <button

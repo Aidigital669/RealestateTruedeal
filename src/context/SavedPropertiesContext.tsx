@@ -11,6 +11,7 @@ interface SavedPropertiesContextType {
   isSafeSaved: (propertyId: string | number) => boolean;
   toggleSave: (propertyId: string | number, propertyName?: string) => boolean;
   toggleSafeSaved: (propertyId: string | number) => boolean;
+  setAllSafeSaved: (propertyIds: (string | number)[], makeSafe: boolean) => void;
   addToSaved: (propertyId: string | number) => void;
   removeFromSaved: (propertyId: string | number) => void;
   clearSaved: () => void;
@@ -158,6 +159,16 @@ export function SavedPropertiesProvider({ children }: { children: React.ReactNod
     return wasSafe;
   };
 
+  const setAllSafeSaved = (propertyIds: (string | number)[], makeSafe: boolean) => {
+    if (!makeSafe) {
+      const removeSet = new Set(propertyIds.map((id) => String(id)));
+      persistSafe(safeSavedIds.filter((id) => !removeSet.has(id)));
+      return;
+    }
+    const merged = Array.from(new Set([...safeSavedIds, ...propertyIds.map((id) => String(id))]));
+    persistSafe(merged);
+  };
+
   const toggleSave = (propertyId: string | number, propertyName?: string): boolean => {
     const idStr = String(propertyId);
     let next: string[];
@@ -219,6 +230,7 @@ export function SavedPropertiesProvider({ children }: { children: React.ReactNod
         isSafeSaved,
         toggleSave,
         toggleSafeSaved,
+        setAllSafeSaved,
         addToSaved,
         removeFromSaved,
         clearSaved,
