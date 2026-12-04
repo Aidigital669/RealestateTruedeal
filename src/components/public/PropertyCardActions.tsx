@@ -146,7 +146,8 @@ export function PropertyCardActions({
           {/* 4. VIEW DETAILS DIRECT LINK */}
           <Link
             href={getPropertyUrl(property)}
-            prefetch={true}
+            target="_blank"
+            rel="noopener noreferrer"
             className="flex-1 sm:flex-none px-2.5 py-2 sm:px-3 sm:py-2 lg:px-3.5 lg:py-2 border border-zinc-200 hover:border-zinc-950 bg-white hover:bg-zinc-950 hover:text-white rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold text-zinc-800 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs group text-center"
             title="View full dedicated property page"
           >

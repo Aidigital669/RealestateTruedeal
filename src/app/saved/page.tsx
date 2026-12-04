@@ -745,6 +745,8 @@ export default function SavedPropertiesPage() {
                         <div className="flex items-start justify-between gap-2">
                           <Link
                             href={`/properties/${prop.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="font-black text-base sm:text-lg text-zinc-950 hover:text-amber-600 transition leading-snug line-clamp-1"
                           >
                             {prop.name}
@@ -845,6 +847,8 @@ export default function SavedPropertiesPage() {
                           {/* 4. VIEW DETAILS DIRECT LINK (NO POPUP) */}
                           <Link
                             href={`/properties/${prop.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="flex-1 sm:flex-none px-2.5 py-2 sm:px-3.5 sm:py-2 border border-zinc-200 hover:border-zinc-950 bg-white hover:bg-zinc-950 hover:text-white rounded-lg sm:rounded-xl text-xs font-bold text-zinc-800 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs group"
                           >
                             <Eye className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors shrink-0" />

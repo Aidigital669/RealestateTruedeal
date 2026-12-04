@@ -369,7 +369,8 @@ const PropertyCard = React.memo(function PropertyCard({
       <div className="relative block w-full h-60 sm:h-64 shrink-0 overflow-hidden bg-zinc-950">
         <Link
           href={getPropertyUrl(property)}
-          prefetch={true}
+          target="_blank"
+          rel="noopener noreferrer"
           className="relative block w-full h-full focus:outline-none"
           title={`View details for ${property.name}`}
         >
@@ -474,7 +475,8 @@ const PropertyCard = React.memo(function PropertyCard({
               <h3 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black text-zinc-950 tracking-tight leading-snug sm:leading-tight break-words whitespace-normal">
                 <Link
                   href={getPropertyUrl(property)}
-                  prefetch={true}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="hover:text-amber-800 transition-colors block w-full"
                 >
                   <span className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -3900,7 +3902,8 @@ export function HomepageSearchablePortal({
                                 <div className="min-w-0">
                                   <Link
                                     href={getPropertyUrl(row)}
-                                    prefetch={true}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className="font-bold text-zinc-900 group-hover:text-amber-700 hover:underline block truncate max-w-xs sm:max-w-sm transition-colors"
                                   >
                                     <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -4042,7 +4045,8 @@ export function HomepageSearchablePortal({
                             <div className="flex-1 min-w-0">
                               <Link
                                 href={getPropertyUrl(row)}
-                                prefetch={true}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="font-bold text-zinc-950 text-sm leading-snug line-clamp-2 hover:text-amber-700 active:text-amber-800 transition-colors"
                               >
                                 <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -4256,7 +4260,8 @@ export function HomepageSearchablePortal({
                         <div className="pt-1.5 border-t border-zinc-100 shrink-0 mt-auto">
                           <Link
                             href={getPropertyUrl(hoveredTableProperty.property)}
-                            prefetch={true}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="w-full py-2 px-3 rounded-xl bg-[#b9974f] hover:bg-[#a4823d] text-zinc-950 text-xs font-black transition flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
                           >
                             <span>Explore</span>
