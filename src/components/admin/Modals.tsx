@@ -48,13 +48,14 @@ import {
 } from '@/lib/dossier-parser';
 import { parseAndNormalizeVideoUrl } from '@/lib/video-utils';
 import { parseIndianPriceToNumber, formatIndianPrice } from '@/lib/price-utils';
-import { PropertyAllFieldsForm, useDynamicPropertySchema } from './PropertyAllFieldsForm';
+import { PropertyAllFieldsForm, PropertyFieldHiderPanel, useDynamicPropertySchema } from './PropertyAllFieldsForm';
 import {
   ExtendedPropertyFields,
   EMPTY_EXTENDED_FIELDS,
   extractExtendedFields,
   buildExtendedDossierPatch,
-  extractDynamicColumnValues
+  extractDynamicColumnValues,
+  normalizeHiddenFieldsList
 } from '@/lib/property-fields-sync';
 
 // ================= SHARED IMAGE UPLOAD HELPERS =================
@@ -330,8 +331,7 @@ export function AddPropertyModal({
   const [extendedFields, setExtendedFields] = useState<ExtendedPropertyFields>({ ...EMPTY_EXTENDED_FIELDS });
   const dynamicSchemaColumns = useDynamicPropertySchema(isOpen);
   const [dynamicValues, setDynamicValues] = useState<Record<string, string>>({});
-  const [liveProperty, setLiveProperty] = useState<any>(null);
-  const dirtyExtendedRef = React.useRef(false);
+  const [hiddenFields, setHiddenFields] = useState<string[]>([]);
 
   const handleAiStandardize = async () => {
     if (!description.trim()) {
@@ -1095,7 +1095,7 @@ export function AddPropertyModal({
               </span>
             </button>
             {showAllExtendedFields && (
-              <div className="p-3 border-t border-zinc-200 bg-white">
+              <div className="p-3 border-t border-zinc-200 bg-white space-y-4">
                 <PropertyAllFieldsForm
                   fields={extendedFields}
                   onChange={setExtendedFields}
@@ -1103,6 +1103,13 @@ export function AddPropertyModal({
                   dynamicColumns={dynamicSchemaColumns}
                   dynamicValues={dynamicValues}
                   onDynamicChange={setDynamicValues}
+                  hiddenFields={hiddenFields}
+                  onHiddenFieldsChange={setHiddenFields}
+                />
+                <PropertyFieldHiderPanel
+                  hiddenFields={hiddenFields}
+                  onChange={setHiddenFields}
+                  dynamicColumns={dynamicSchemaColumns}
                 />
               </div>
             )}
@@ -1155,12 +1162,14 @@ export function AddPropertyModal({
                 hideAmenities,
                 hideDirectContact,
                 hideBreadcrumbs,
+                hiddenFields,
                 suitableFor: selectedPurposes.map(String)
               });
 
               onAdd({
                 ...extendedFields,
                 customSchemaFields: dynamicValues,
+                hiddenFields,
                 title: name,
                 name,
                 hideName,
@@ -1197,6 +1206,7 @@ export function AddPropertyModal({
               });
               setExtendedFields({ ...EMPTY_EXTENDED_FIELDS });
               setDynamicValues({});
+              setHiddenFields([]);
               onClose();
             }}
             className="px-4 py-2 text-xs font-semibold text-white bg-black hover:bg-zinc-800 rounded-lg transition shadow-xs cursor-pointer disabled:opacity-50"
@@ -1242,10 +1252,11 @@ export function EditPropertyModal({
   const [isSaving, setIsSaving] = useState(false);
 
   // Screenshot Dossier & Full Specifications States
-  const [activeTab, setActiveTab] = useState<'overview' | 'all_fields' | 'dossier' | 'financials' | 'amenities' | 'compliance' | 'media'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'all_fields' | 'hider' | 'dossier' | 'financials' | 'amenities' | 'compliance' | 'media'>('overview');
   const [extendedFields, setExtendedFields] = useState<ExtendedPropertyFields>({ ...EMPTY_EXTENDED_FIELDS });
   const dynamicSchemaColumns = useDynamicPropertySchema(isOpen);
   const [dynamicValues, setDynamicValues] = useState<Record<string, string>>({});
+  const [hiddenFields, setHiddenFields] = useState<string[]>([]);
   const [liveProperty, setLiveProperty] = useState<any>(null);
   const dirtyExtendedRef = React.useRef(false);
   const [publishStatus, setPublishStatus] = useState<'Published' | 'Draft'>('Published');
@@ -1369,6 +1380,7 @@ export function EditPropertyModal({
       setHideConnectivity(Boolean(property.hideConnectivity ?? dossier.hideConnectivity));
       setHideDirectContact(property.hideDirectContact === false || dossier.hideDirectContact === false ? false : true);
       setHideBreadcrumbs(property.hideBreadcrumbs === undefined ? (dossier.hideBreadcrumbs === undefined ? true : Boolean(dossier.hideBreadcrumbs)) : Boolean(property.hideBreadcrumbs));
+      setHiddenFields(normalizeHiddenFieldsList(property.hiddenFields ?? dossier.hiddenFields));
 
       // Highlights
       let initHl: string[] = [];
@@ -1495,6 +1507,7 @@ export function EditPropertyModal({
         if (!dirtyExtendedRef.current) {
           setExtendedFields(extractExtendedFields(data.property));
           setDynamicValues(extractDynamicColumnValues(data.property, dynamicSchemaColumns));
+          setHiddenFields(normalizeHiddenFieldsList(data.property.hiddenFields ?? data.property.dossier?.hiddenFields));
         }
       })
       .catch(() => {});
@@ -1697,6 +1710,7 @@ export function EditPropertyModal({
         hideConnectivity: Boolean(hideConnectivity),
         hideDirectContact: Boolean(hideDirectContact),
         hideBreadcrumbs: Boolean(hideBreadcrumbs),
+        hiddenFields,
         customCostSheet: costSheetMode === 'custom' ? customCostSheet : undefined
       };
       const finalDescription = embedDossierData(formatPropertyDescription(description.trim()), updatedDossierFields);
@@ -1704,6 +1718,7 @@ export function EditPropertyModal({
       await onSave(property.id, {
         ...extendedFields,
         customSchemaFields: dynamicValues,
+        hiddenFields,
         name: name.trim(),
         title: name.trim(),
         hideName: Boolean(hideName),
@@ -1794,6 +1809,17 @@ export function EditPropertyModal({
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>All Specs &amp; Fields</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('hider')}
+            className={`py-1.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === 'hider'
+                ? 'bg-white text-zinc-950 shadow-xs font-black'
+                : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+          >
+            <EyeOff className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>Field Hider {hiddenFields.length > 0 ? `(${hiddenFields.length})` : ''}</span>
           </button>
           <button
             type="button"
@@ -2240,6 +2266,25 @@ export function EditPropertyModal({
                 dirtyExtendedRef.current = true;
                 setDynamicValues(next);
               }}
+              hiddenFields={hiddenFields}
+              onHiddenFieldsChange={(next) => {
+                dirtyExtendedRef.current = true;
+                setHiddenFields(next);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Tab 2B: Per-Field Detail Page Hider */}
+        {activeTab === 'hider' && (
+          <div className="space-y-3 text-xs overflow-y-auto pr-1 flex-1 animate-in fade-in">
+            <PropertyFieldHiderPanel
+              hiddenFields={hiddenFields}
+              onChange={(next) => {
+                dirtyExtendedRef.current = true;
+                setHiddenFields(next);
+              }}
+              dynamicColumns={dynamicSchemaColumns}
             />
           </div>
         )}

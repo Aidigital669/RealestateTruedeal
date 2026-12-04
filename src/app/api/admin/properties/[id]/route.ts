@@ -7,7 +7,7 @@ import { parseAndNormalizeVideoUrl } from "@/lib/video-utils";
 import { clearPropertyCache } from "@/lib/property-data";
 import { processImageListAsync, saveImageIfBase64Async } from "@/lib/image-storage";
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
-import { applyExtendedSqlColumns, buildExtendedDossierPatch } from "@/lib/property-fields-sync";
+import { applyExtendedSqlColumns, buildExtendedDossierPatch, normalizeHiddenFieldsList } from "@/lib/property-fields-sync";
 import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
 
 async function fetchHydratedAdminProperty(id: string) {
@@ -94,6 +94,7 @@ async function fetchHydratedAdminProperty(id: string) {
     hideAmenities: Boolean(mergedDossier.hideAmenities),
     hideHighlights: Boolean(mergedDossier.hideHighlights),
     hideConnectivity: Boolean(mergedDossier.hideConnectivity),
+    hiddenFields: normalizeHiddenFieldsList(mergedDossier.hiddenFields),
     customCostSheet: mergedDossier.customCostSheet,
     isSafe: Boolean(mergedDossier.isSafe)
   };
@@ -295,6 +296,7 @@ export async function PATCH(
       body.hideConnectivity !== undefined ||
       body.hideDirectContact !== undefined ||
       body.hideBreadcrumbs !== undefined ||
+      body.hiddenFields !== undefined ||
       body.customCostSheet !== undefined ||
       body.suitableFor !== undefined ||
       body.isSafe !== undefined ||
@@ -384,6 +386,7 @@ export async function PATCH(
         hideConnectivity: body.hideConnectivity !== undefined ? Boolean(body.hideConnectivity) : existingDossier.hideConnectivity,
         hideDirectContact: body.hideDirectContact !== undefined ? Boolean(body.hideDirectContact) : (existingDossier.hideDirectContact === false ? false : true),
         hideBreadcrumbs: body.hideBreadcrumbs !== undefined ? Boolean(body.hideBreadcrumbs) : (existingDossier.hideBreadcrumbs === undefined ? true : existingDossier.hideBreadcrumbs),
+        hiddenFields: body.hiddenFields !== undefined ? normalizeHiddenFieldsList(body.hiddenFields) : existingDossier.hiddenFields,
         customCostSheet: body.customCostSheet !== undefined ? body.customCostSheet : existingDossier.customCostSheet,
         isSafe: body.isSafe !== undefined ? Boolean(body.isSafe) : existingDossier.isSafe,
       };

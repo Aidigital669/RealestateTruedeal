@@ -607,3 +607,152 @@ export function extractDynamicColumnValues(
   }
   return out;
 }
+
+// ==================== DETAIL PAGE PER-FIELD HIDER ====================
+
+export interface HideableFieldGroup {
+  id: string;
+  title: string;
+  fields: string[];
+}
+
+/**
+ * Exact catalog of every field and block rendered on the public Property Detail page
+ * so admins and sales reps can hide or show any individual field per property.
+ */
+export const DETAIL_PAGE_HIDEABLE_GROUPS: HideableFieldGroup[] = [
+  {
+    id: 'overview',
+    title: 'Property Overview & Identification',
+    fields: [
+      'Developer / Brand',
+      'Property Title',
+      'Transaction Type',
+      'Property Type',
+      'Project / Property Name',
+      'Unit / Flat No.',
+      'Available Units',
+      'Building Name',
+      'Society Name',
+      'Property Age',
+      'Possession Status',
+      'Availability Status',
+      'Transaction Classification'
+    ]
+  },
+  {
+    id: 'location',
+    title: 'Location & Vicinity Details',
+    fields: ['Locality', 'Landmark', 'Street', 'City', 'State', 'Full Address']
+  },
+  {
+    id: 'area',
+    title: 'Area & Spatial Measurements',
+    fields: [
+      'Carpet Area',
+      'Built-up Area',
+      'Super Built-up Area',
+      'Plot Size / Land Area',
+      'Minimum Area',
+      'Maximum Area',
+      'Dimensions (H : W : D)'
+    ]
+  },
+  {
+    id: 'financial',
+    title: 'Commercial & Financial Terms',
+    fields: [
+      'Expected Price',
+      'Price Per Sq.Ft.',
+      'Monthly Rent',
+      'Security Deposit',
+      'Maintenance Charges',
+      'Property Tax',
+      'ROI (Yield %)',
+      'Rent Start Date',
+      'Lock-in Period',
+      'Lease Period'
+    ]
+  },
+  {
+    id: 'specs',
+    title: 'Unit Specifications, Narrative & Tags',
+    fields: [
+      'Furnishing Status',
+      'Floor Number',
+      'Facing Direction',
+      'Parking Details',
+      'Suitable For',
+      'Unique Feature',
+      'Description & Remarks',
+      'Key Highlights & Overview Notes',
+      'Tags'
+    ]
+  }
+];
+
+/**
+ * Maps ExtendedPropertyFields keys to the exact public Property Detail page label
+ * for inline Hide/Show buttons inside the All Specs & Fields editor.
+ */
+export const EXTENDED_KEY_TO_HIDE_LABEL: Partial<Record<keyof ExtendedPropertyFields, string>> = {
+  propertyName: 'Project / Property Name',
+  buildingName: 'Building Name',
+  societyName: 'Society Name',
+  flatNo: 'Unit / Flat No.',
+  propertyAge: 'Property Age',
+  availabilityStatus: 'Availability Status',
+  transactionClassification: 'Transaction Classification',
+  locality: 'Locality',
+  landmark: 'Landmark',
+  street: 'Street',
+  city: 'City',
+  state: 'State',
+  builtupArea: 'Built-up Area',
+  superArea: 'Super Built-up Area',
+  plotArea: 'Plot Size / Land Area',
+  minArea: 'Minimum Area',
+  maxArea: 'Maximum Area',
+  hwd: 'Dimensions (H : W : D)',
+  ratePsf: 'Price Per Sq.Ft.',
+  monthlyRent: 'Monthly Rent',
+  securityDeposit: 'Security Deposit',
+  maintenanceCharges: 'Maintenance Charges',
+  propertyTax: 'Property Tax',
+  roi: 'ROI (Yield %)',
+  rentStartDate: 'Rent Start Date',
+  lockinPeriod: 'Lock-in Period',
+  leasePeriod: 'Lease Period',
+  furnishing: 'Furnishing Status',
+  floor: 'Floor Number',
+  facing: 'Facing Direction',
+  parking: 'Parking Details',
+  uniqueFeature: 'Unique Feature',
+  searchKeywords: 'Tags'
+};
+
+export function normalizeHiddenFieldsList(input: any): string[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of input) {
+    const clean = String(item || '').trim();
+    const low = clean.toLowerCase();
+    if (clean && !seen.has(low)) {
+      seen.add(low);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function toggleHiddenFieldValue(current: string[], label: string): string[] {
+  const clean = String(label || '').trim();
+  if (!clean) return current;
+  const low = clean.toLowerCase();
+  const exists = current.some((x) => x.toLowerCase() === low);
+  if (exists) {
+    return current.filter((x) => x.toLowerCase() !== low);
+  }
+  return [...current, clean];
+}

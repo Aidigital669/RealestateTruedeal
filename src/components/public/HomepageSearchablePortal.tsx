@@ -468,7 +468,7 @@ const PropertyCard = React.memo(function PropertyCard({
                 })()}
                 <span className="text-[11px] sm:text-xs font-semibold text-zinc-500 flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-amber-600 shrink-0" />
-                  <span className="truncate">{property.location}</span>
+                  <span className="truncate">{(property as any)?.dossier?.LocationName || property.locality || property.location}</span>
                 </span>
               </div>
               <h3 className="text-base sm:text-lg md:text-xl lg:text-2xl font-black text-zinc-950 tracking-tight leading-snug sm:leading-tight break-words whitespace-normal">
@@ -3939,7 +3939,7 @@ export function HomepageSearchablePortal({
                               </div>
                             </td>
                             <td className="px-5 py-3.5" onMouseEnter={handleTablePropertyLeave}>
-                              <span className="font-semibold text-zinc-800">{row.locality || 'Pune'}</span>
+                              <span className="font-semibold text-zinc-800">{(row as any)?.dossier?.LocationName || row.locality || 'Pune'}</span>
                             </td>
                             <td className="px-5 py-3.5" onMouseEnter={handleTablePropertyLeave}>
                               {renderTypologyBadgeBlock(row)}
@@ -4074,7 +4074,7 @@ export function HomepageSearchablePortal({
                               <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
                                 <div className="text-[11px] text-zinc-600 font-semibold truncate flex items-center gap-1 min-w-0">
                                   <MapPin className="w-3 h-3 text-amber-600 shrink-0" />
-                                  <span className="truncate">{row.locality || 'Pune'}</span>
+                                  <span className="truncate">{(row as any)?.dossier?.LocationName || row.locality || 'Pune'}</span>
                                 </div>
                                 {formatPriceDisplay(row.price) === 'Price on Request' || row.hidePrice ? (
                                   <button

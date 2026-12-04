@@ -61,7 +61,7 @@ function hydrateSqlRow(r: any, purposes: any[]) {
     slug: r.slug || getPropertySlug({ id: r.id, name: r.name, locality: r.locality }),
     name: r.name,
     developer: r.developer || "Grade-A Developer",
-    locality: r.locality || (r.location ? r.location.split(",")[0].trim() : "Pune"),
+    locality: (mergedDossier.LocationName && String(mergedDossier.LocationName).trim()) || r.locality || (r.location ? r.location.split(",")[0].trim() : "Pune"),
     city: r.city_name || mergedDossier.CityName || r.loc_city || "Pune",
     location: r.location || "Pune, Maharashtra",
     price: isPriceHidden ? "Price on Request" : formattedPrice,

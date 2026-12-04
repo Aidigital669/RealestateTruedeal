@@ -395,6 +395,18 @@ export function PropertyDetailPageClient({
   const hideAmenities = Boolean(property?.hideAmenities ?? dossier.hideAmenities);
   const hideHighlights = Boolean(property?.hideHighlights ?? dossier.hideHighlights);
   const hideConnectivity = Boolean(property?.hideConnectivity ?? dossier.hideConnectivity);
+  const hiddenFieldSet = useMemo(() => {
+    const raw = Array.isArray(property?.hiddenFields)
+      ? property.hiddenFields
+      : Array.isArray(dossier?.hiddenFields)
+        ? dossier.hiddenFields
+        : [];
+    return new Set(raw.map((s: any) => String(s || '').trim().toLowerCase()).filter(Boolean));
+  }, [property?.hiddenFields, dossier?.hiddenFields]);
+  const isFieldHidden = (label: string, ...aliases: string[]) => {
+    const candidates = [label, ...aliases];
+    return candidates.some((c) => hiddenFieldSet.has(c.trim().toLowerCase()));
+  };
 
   const rawHighlights: string[] = (property?.highlights && property.highlights.length > 0)
     ? property.highlights
@@ -757,7 +769,7 @@ export function PropertyDetailPageClient({
           <div className="mb-4 sm:mb-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                {property.developer &&
+                {!isFieldHidden('Developer / Brand', 'Developer') && property.developer &&
                   !/anv\b/i.test(property.developer) && (
                     <div className="text-[10px] sm:text-xs text-amber-600 font-extrabold uppercase tracking-wider mb-1">
                       {property.developer}
@@ -766,25 +778,29 @@ export function PropertyDetailPageClient({
 
                 <div className="flex items-start gap-2 flex-wrap">
                   <h1 className="text-[15px] sm:text-lg md:text-2xl font-bold sm:font-extrabold tracking-tight text-zinc-950 leading-snug break-words">
-                    {property.name}
+                    {isFieldHidden('Property Title') && !property.hideName
+                      ? 'Confidential Property'
+                      : property.name}
                   </h1>
-                  {property.hideName && (
+                  {(property.hideName || isFieldHidden('Property Title')) && (
                     <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-400 text-black border border-amber-300 shadow-xs inline-flex items-center gap-1 shrink-0 mt-0.5">
                       Confidential
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] sm:text-xs text-zinc-500 flex items-center gap-1 mt-1 font-medium">
-                  <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
-                  <span>{property.location}</span>
-                </p>
+                {!isFieldHidden('Full Address', 'Address') && (
+                  <p className="text-[11px] sm:text-xs text-zinc-500 flex items-center gap-1 mt-1 font-medium">
+                    <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
+                    <span>{property.location}</span>
+                  </p>
+                )}
               </div>
 
               {/* Upper Pricing + Media View & Fullscreen Controls */}
               <div className="flex flex-col items-start md:items-end gap-2.5 w-full md:w-auto shrink-0">
                 {/* Inline Upper Pricing Display */}
                 <div className="flex flex-wrap items-baseline md:justify-end gap-x-2.5 gap-y-1">
-                  {hidePrice || isZeroPrice(property.price) ? (
+                  {hidePrice || isFieldHidden('Expected Price') || isZeroPrice(property.price) ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -806,7 +822,7 @@ export function PropertyDetailPageClient({
                           {property.priceSuffix || 'All Inclusive'}
                         </span>
                       </div>
-                      {estimatedRateText !== 'Rate on Request' && (
+                      {estimatedRateText !== 'Rate on Request' && !isFieldHidden('Price Per Sq.Ft.', 'Rate PSF') && (
                         <span className="text-[11px] font-semibold text-zinc-600 bg-white border border-zinc-200 px-2 py-0.5 rounded-lg shadow-2xs">
                           {estimatedRateText}
                         </span>
@@ -1227,25 +1243,25 @@ export function PropertyDetailPageClient({
 
                 const stats: { label: string; val: string; title?: string; color?: string }[] = [];
 
-                if (property.bhk && property.bhk.trim()) {
+                if (property.bhk && property.bhk.trim() && !isFieldHidden('Property Type', 'Typology')) {
                   stats.push({ label: 'Typology', val: property.bhk });
                 }
-                if (bldgVal) {
+                if (bldgVal && !isFieldHidden('Building Name', 'Building')) {
                   stats.push({ label: 'Building', val: bldgVal, title: bldgVal, color: 'text-blue-700' });
                 }
-                if (unitVal) {
+                if (unitVal && !isFieldHidden('Unit / Flat No.', 'Unit No.')) {
                   stats.push({ label: 'Unit No.', val: unitVal, color: 'text-amber-700' });
                 }
-                if (availUnitsVal) {
+                if (availUnitsVal && !isFieldHidden('Available Units')) {
                   stats.push({ label: 'Available Units', val: availUnitsVal, color: 'text-emerald-700' });
                 }
-                if (carpetAreaVal) {
+                if (carpetAreaVal && !isFieldHidden('Carpet Area')) {
                   stats.push({ label: 'Carpet Area', val: carpetAreaVal });
                 }
-                if (superAreaVal) {
+                if (superAreaVal && !isFieldHidden('Super Built-up Area', 'Super Area')) {
                   stats.push({ label: 'Super Area', val: superAreaVal, color: 'text-amber-600' });
                 }
-                if (displayPossession && displayPossession !== 'Possession on Request') {
+                if (displayPossession && displayPossession !== 'Possession on Request' && !isFieldHidden('Possession Status', 'Possession')) {
                   stats.push({ label: 'Possession', val: displayPossession });
                 }
 
@@ -1603,11 +1619,16 @@ export function PropertyDetailPageClient({
                   }
                 ];
 
-                // Filter out empty items, and filter out empty sections
+                // Filter out empty items, hidden items, and empty sections
                 const populatedSections = sections
                   .map(s => ({
                     ...s,
-                    items: s.items.filter(item => cleanValue(item.value) !== '')
+                    items: s.items.filter(item => {
+                      if (cleanValue(item.value) === '') return false;
+                      if (item.label === 'Property Title' && (hideName || isFieldHidden('Property Title'))) return false;
+                      if (item.label === 'Expected Price' && (hidePrice || isFieldHidden('Expected Price'))) return false;
+                      return !isFieldHidden(item.label);
+                    })
                   }))
                   .filter(s => s.items.length > 0);
 
@@ -1650,7 +1671,7 @@ export function PropertyDetailPageClient({
                     )}
 
                     {/* Narrative Description in Clean Point Format */}
-                    {descriptionPoints.length > 0 && (
+                    {!isFieldHidden('Description & Remarks', 'Property Description & Remarks') && descriptionPoints.length > 0 && (
                       <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200 space-y-2.5">
                         <span className="text-xs font-bold text-zinc-950 uppercase tracking-wider flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-zinc-700" />
@@ -1668,7 +1689,7 @@ export function PropertyDetailPageClient({
                     )}
 
                     {/* Pasted Highlights & Overview Notes */}
-                    {extraHighlights.length > 0 && (
+                    {!hideHighlights && !isFieldHidden('Key Highlights & Overview Notes') && extraHighlights.length > 0 && (
                       <div className="p-3.5 sm:p-4 bg-amber-50/40 rounded-2xl border border-amber-200/60">
                         <span className="text-xs font-bold text-amber-950 block mb-2 flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-amber-600" />
@@ -1683,7 +1704,7 @@ export function PropertyDetailPageClient({
                     )}
 
                     {/* Tags / keywords line */}
-                    {tags.length > 0 && (
+                    {!isFieldHidden('Tags', 'Search Keywords') && tags.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {tags.map((tag, i) => (
                           <span key={i} className="px-2.5 py-1 bg-zinc-100 text-zinc-600 rounded-lg text-[11px] font-medium border border-zinc-200">{tag}</span>

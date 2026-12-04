@@ -508,7 +508,11 @@ export async function executeEightFieldSqlRows(
       p."listingType" AS listing_type,
       COALESCE(proj.developer, '') AS developer,
       COALESCE(proj."reraNumber", 'PRM/PUN/RERA/2026/0491') AS rera_number,
-      COALESCE(loc.name, 'Koregaon Park') AS locality,
+      COALESCE(
+        NULLIF(TRIM(p."dossierData"->>'LocationName'), ''),
+        NULLIF(TRIM(loc.name), ''),
+        'Koregaon Park'
+      ) AS locality,
       COALESCE(loc.city, 'Pune') AS loc_city,
       COALESCE(${SQL_EFFECTIVE_TYPOLOGY_EXPR}, pt.name, 'Apartment') AS type_name,
       (

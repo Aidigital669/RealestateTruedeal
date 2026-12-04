@@ -7,7 +7,7 @@ import { parseAndNormalizeVideoUrl } from "@/lib/video-utils";
 import { clearPropertyCache } from "@/lib/property-data";
 import { processImageListAsync } from "@/lib/image-storage";
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
-import { applyExtendedSqlColumns, buildExtendedDossierPatch } from "@/lib/property-fields-sync";
+import { applyExtendedSqlColumns, buildExtendedDossierPatch, normalizeHiddenFieldsList } from "@/lib/property-fields-sync";
 import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
 
 export const dynamic = 'force-dynamic';
@@ -93,6 +93,7 @@ export async function GET(req: NextRequest) {
           hideConnectivity: Boolean(dossier.hideConnectivity),
           hideDirectContact: dossier.hideDirectContact === false ? false : true,
           hideBreadcrumbs: dossier.hideBreadcrumbs === undefined ? true : Boolean(dossier.hideBreadcrumbs),
+          hiddenFields: normalizeHiddenFieldsList(dossier.hiddenFields),
           customCostSheet: dossier.customCostSheet,
           legalVettingText: dossier.legalVettingText || '',
           isSafe: Boolean(dossier.isSafe),
@@ -275,6 +276,7 @@ export async function POST(req: NextRequest) {
       hideConnectivity: Boolean(hideConnectivity),
       hideDirectContact: hideDirectContact === false ? false : true,
       hideBreadcrumbs: hideBreadcrumbs === undefined ? true : Boolean(hideBreadcrumbs),
+      hiddenFields: Array.isArray(body.hiddenFields) ? normalizeHiddenFieldsList(body.hiddenFields) : undefined,
       suitableFor: Array.isArray(businessPurposeIds) ? businessPurposeIds : (Array.isArray(businessPurposes) ? businessPurposes : undefined),
       customCostSheet: customCostSheet && typeof customCostSheet === 'object' ? customCostSheet : undefined,
       ExpectedPrice: formattedPriceLabel,

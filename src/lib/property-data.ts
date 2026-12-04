@@ -7,7 +7,7 @@ import { parseDossierData, getDefaultHighlights, getDefaultConnectivity } from '
 import { saveImageIfBase64 } from '@/lib/image-storage';
 import { resolvePropertyPrice } from '@/lib/price-utils';
 import { parseAreaToSqft } from '@/lib/excel-import-engine';
-import { MANAGED_PROPERTY_COLUMNS } from '@/lib/property-fields-sync';
+import { MANAGED_PROPERTY_COLUMNS, normalizeHiddenFieldsList } from '@/lib/property-fields-sync';
 
 export type { PropertyItem };
 export { ALL_FALLBACK_PROPERTIES };
@@ -60,7 +60,7 @@ const PROPERTY_SELECT_SQL = `
     p."listingType" as listing_type,
     COALESCE(proj.developer, '') as developer,
     COALESCE(proj."reraNumber", 'PRM/PUN/RERA/2026/0491') as rera_number,
-    COALESCE(loc.name, 'Koregaon Park') as locality,
+    COALESCE(NULLIF(TRIM(p."dossierData"->>'LocationName'), ''), loc.name, 'Koregaon Park') as locality,
     COALESCE(loc.city, 'Pune') as loc_city,
     COALESCE(pt.name, 'Apartment') as type_name,
     COALESCE(imgs.urls[1], '${DEFAULT_IMG}') as image,
@@ -154,9 +154,13 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
   const isNameHidden = Boolean(dossier.hideName);
   const isPriceHidden = Boolean(dossier.hidePrice);
 
-  const displayName = isNameHidden ? `Confidential ${bhkStr} in ${p.locality || 'Pune'}` : p.name;
+  const resolvedLocality =
+    (dossier.LocationName && String(dossier.LocationName).trim()) ||
+    p.locality ||
+    '';
+  const displayName = isNameHidden ? `Confidential ${bhkStr} in ${resolvedLocality || 'Pune'}` : p.name;
   const displayPrice = isPriceHidden ? 'Price on Request' : formattedPrice;
-  const finalSlug = p.slug || getPropertySlug({ id: p.id, name: p.name, locality: p.locality });
+  const finalSlug = p.slug || getPropertySlug({ id: p.id, name: p.name, locality: resolvedLocality });
 
   const carpetNum =
     Number(p.sqft_num) ||
@@ -190,10 +194,11 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     hideConnectivity: Boolean(dossier.hideConnectivity),
     hideDirectContact: dossier.hideDirectContact === false ? false : true,
     hideBreadcrumbs: dossier.hideBreadcrumbs === undefined ? true : Boolean(dossier.hideBreadcrumbs),
+    hiddenFields: normalizeHiddenFieldsList(dossier.hiddenFields),
     developer: p.developer && !/anv\b/i.test(p.developer) ? p.developer : '',
-    locality: p.locality,
+    locality: resolvedLocality,
     city: resolvedCity,
-    location: p.location || `${p.locality}, Pune, Maharashtra`,
+    location: p.location || `${resolvedLocality}, Pune, Maharashtra`,
     price: displayPrice,
     priceRaw: numPrice,
     priceSuffix: isPriceHidden ? 'On Request' : isRent ? '/ month' : 'All Inclusive',
@@ -480,7 +485,7 @@ export const getPropertyBySlugOrId = cache(async (identifier: string): Promise<P
         p."listingType" as listing_type,
         COALESCE(proj.developer, '') as developer,
         COALESCE(proj."reraNumber", 'PRM/PUN/RERA/2026/0491') as rera_number,
-        COALESCE(loc.name, 'Koregaon Park') as locality,
+        COALESCE(NULLIF(TRIM(p."dossierData"->>'LocationName'), ''), loc.name, 'Koregaon Park') as locality,
         COALESCE(loc.city, 'Pune') as loc_city,
         COALESCE(pt.name, 'Apartment') as type_name,
         COALESCE(imgs.urls[1], '${DEFAULT_IMG}') as image,

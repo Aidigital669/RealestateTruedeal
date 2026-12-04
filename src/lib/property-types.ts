@@ -50,6 +50,7 @@ export interface PropertyItem {
   hideConnectivity?: boolean;
   hideDirectContact?: boolean;
   hideBreadcrumbs?: boolean;
+  hiddenFields?: string[];
   dossier?: Record<string, any>;
   refNumber?: string;
   propertyName?: string;
