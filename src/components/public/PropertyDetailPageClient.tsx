@@ -28,6 +28,7 @@ import {
   FileText
 } from 'lucide-react';
 import { usePropertyComparison } from '@/context/PropertyComparisonContext';
+import { formatColumnLabel } from '@/lib/property-fields-sync';
 import { useSavedProperties } from '@/context/SavedPropertiesContext';
 import { PropertyItem, ALL_FALLBACK_PROPERTIES } from '@/lib/property-types';
 import { isZeroPrice, formatPriceDisplay } from '@/components/public/HomepageSearchablePortal';
@@ -1467,21 +1468,30 @@ export function PropertyDetailPageClient({
                 const valEmployeeMobile = getFirst(d.EmployeeMobile, property.employeeMobile);
                 const valEmployeeEmail = getFirst(d.EmployeeEmail, property.employeeEmail);
 
-                const valHWD = getFirst(lineMap['h : w : d']);
+                const valHWD = getFirst(d.HWD, lineMap['h : w : d']);
                 const valSuitableFor = suitableForList.length > 0 ? suitableForList.join(' | ') : getFirst(lineMap['suitable for']);
-                const valUniqueFeature = getFirst(lineMap['unique feature']);
+                const valUniqueFeature = getFirst(d.UniqueFeature, lineMap['unique feature']);
 
-                // Dynamic extra rows from pasted text
+                // Dynamic extra rows from pasted text (never duplicate Property Overview / other accounted section fields)
                 const accountedKeys = new Set([
+                  'property title', 'title', 'project title', 'property name', 'project name', 'project / property name',
+                  'transaction type', 'lease / sale', 'property type', 'building name', 'society name', 'property age',
+                  'possession', 'possession status', 'availability status', 'status', 'transaction classification',
+                  'locality', 'landmark', 'street', 'city', 'state', 'address', 'full address',
                   'h : w : d', 'suitable for', 'unique feature', 'area : carpet : saleable',
                   'super area', 'super built-up area', 'saleable area', 'built-up area', 'carpet area',
-                  'unit no.', 'unit no', 'flat no', 'shop no', 'possession',
+                  'plot size', 'plot size / land area', 'minimum area', 'maximum area',
+                  'expected price', 'price per sq.ft.', 'monthly rent', 'security deposit', 'maintenance charges',
+                  'property tax', 'roi', 'rent start date', 'lock-in period', 'lease period',
+                  'furnishing', 'furnishing status', 'floor', 'floor number', 'facing', 'facing direction', 'parking', 'parking details',
+                  'unit no.', 'unit no', 'flat no', 'shop no',
                   'available units', 'units available', 'total units available'
                 ]);
 
                 const dynamicExtraItems: { label: string; value: string }[] = [];
                 Object.keys(lineMap).forEach(k => {
-                  if (!accountedKeys.has(k) && !k.startsWith('_extra_')) {
+                  const cleanKey = k.trim().toLowerCase();
+                  if (!accountedKeys.has(cleanKey) && !k.startsWith('_extra_') && !/^(?:property\s*)?title$/i.test(cleanKey)) {
                     const formattedLabel = k
                       .split(' ')
                       .map(w => w.charAt(0).toUpperCase() + w.slice(1))
@@ -1492,6 +1502,32 @@ export function PropertyDetailPageClient({
                     }
                   }
                 });
+
+                const customSchema = property.customSchemaFields;
+                if (customSchema && typeof customSchema === 'object') {
+                  for (const [colKey, rawVal] of Object.entries(customSchema)) {
+                    if (/^(?:customer|employee|internal|_)/i.test(colKey)) continue;
+                    const label = formatColumnLabel(colKey);
+                    if (accountedKeys.has(label.toLowerCase())) continue;
+                    let displayVal = '';
+                    if (typeof rawVal === 'boolean') {
+                      displayVal = rawVal ? 'Yes' : 'No';
+                    } else if (Array.isArray(rawVal)) {
+                      displayVal = rawVal.filter(Boolean).join(', ');
+                    } else if (rawVal && typeof rawVal === 'object') {
+                      try {
+                        displayVal = JSON.stringify(rawVal);
+                      } catch {
+                        displayVal = String(rawVal);
+                      }
+                    } else {
+                      displayVal = cleanValue(rawVal);
+                    }
+                    if (displayVal) {
+                      dynamicExtraItems.push({ label, value: displayVal });
+                    }
+                  }
+                }
 
                 // Structured Sections with Strict Non-Blank Filtering
                 const sections: {

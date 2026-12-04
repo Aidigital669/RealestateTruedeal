@@ -7,6 +7,7 @@ import { parseDossierData, getDefaultHighlights, getDefaultConnectivity } from '
 import { saveImageIfBase64 } from '@/lib/image-storage';
 import { resolvePropertyPrice } from '@/lib/price-utils';
 import { parseAreaToSqft } from '@/lib/excel-import-engine';
+import { MANAGED_PROPERTY_COLUMNS } from '@/lib/property-fields-sync';
 
 export type { PropertyItem };
 export { ALL_FALLBACK_PROPERTIES };
@@ -14,40 +15,48 @@ export { ALL_FALLBACK_PROPERTIES };
 const DEFAULT_IMG =
   'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80';
 
-let cachedProperties: { data: PropertyItem[]; timestamp: number } | null = null;
-let cachedHomepageProperties: { data: PropertyItem[]; timestamp: number } | null = null;
-let inflightFetchPromise: Promise<PropertyItem[]> | null = null;
-let cacheVersion = 1;
-const propertyMapById = new Map<string, PropertyItem>();
-const propertyMapBySlug = new Map<string, PropertyItem>();
+interface PropertyCacheStore {
+  cachedProperties: { data: PropertyItem[]; timestamp: number } | null;
+  cachedHomepageProperties: { data: PropertyItem[]; timestamp: number } | null;
+  inflightFetchPromise: Promise<PropertyItem[]> | null;
+  cacheVersion: number;
+  propertyMapById: Map<string, PropertyItem>;
+  propertyMapBySlug: Map<string, PropertyItem>;
+}
+
+const g = globalThis as typeof globalThis & { __propertyDataStore?: PropertyCacheStore };
+const store: PropertyCacheStore =
+  g.__propertyDataStore ??
+  (g.__propertyDataStore = {
+    cachedProperties: null,
+    cachedHomepageProperties: null,
+    inflightFetchPromise: null,
+    cacheVersion: 1,
+    propertyMapById: new Map<string, PropertyItem>(),
+    propertyMapBySlug: new Map<string, PropertyItem>()
+  });
+
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes in-memory cache; invalidated on any mutation
 
 export function getPropertyCacheVersion(): number {
-  return cacheVersion;
+  return store.cacheVersion;
 }
 
 export function clearPropertyCache() {
-  cachedProperties = null;
-  cachedHomepageProperties = null;
-  inflightFetchPromise = null;
-  cacheVersion++;
-  propertyMapById.clear();
-  propertyMapBySlug.clear();
+  store.cachedProperties = null;
+  store.cachedHomepageProperties = null;
+  store.inflightFetchPromise = null;
+  store.cacheVersion++;
+  store.propertyMapById.clear();
+  store.propertyMapBySlug.clear();
 }
 
 const PROPERTY_SELECT_SQL = `
   SELECT 
-    p.id, p.slug, p.title as name, p.description, p.address as location,
-    p.price, p.rent, p."carpetArea" as sqft_num, p."builtupArea", p."saleableArea",
-    p."plotArea", p."minArea", p."maxArea", p."ratePsf", p."securityDeposit",
-    p."maintenanceCharges", p."propertyTax", p.facing, p."propertyAge",
-    p."transactionClassification", p."possessionName", p.status, p.roi,
-    p."monthlyRent", p."rentStartDate", p."lockinPeriod", p."leasePeriod",
-    p."searchKeywords", p."branchName", p."sourceName",
-    p."customerName", p."customerMobile", p."customerEmail",
-    p."employeeName", p."employeeMobile", p."employeeEmail",
-    p."refNumber", p."propertyName", p."buildingName", p."dossierData",
-    p.bedrooms as bhk_num, p.configuration, p."videoUrl", p."isFeatured" as featured,
+    p.*,
+    p.title as name, p.address as location,
+    p."carpetArea" as sqft_num,
+    p.bedrooms as bhk_num, p."isFeatured" as featured,
     p."listingType" as listing_type,
     COALESCE(proj.developer, '') as developer,
     COALESCE(proj."reraNumber", 'PRM/PUN/RERA/2026/0491') as rera_number,
@@ -272,6 +281,13 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     transactionClassification: p.transactionClassification || dossier.TransactionName || null,
     possessionName: p.possessionName || dossier.PossessionName || null,
     availabilityStatus: p.availabilityStatus || dossier.Status || null,
+    floor: p.floor || dossier.FloorNumber || null,
+    furnishing: p.furnishing || dossier.FurnishingName || null,
+    parking: p.parking ?? dossier.ParkingDetails ?? null,
+    bathrooms: p.bathrooms ?? null,
+    latitude: p.latitude ?? dossier.latitude ?? null,
+    longitude: p.longitude ?? dossier.longitude ?? null,
+    areaUnit: p.areaUnit || dossier.AreaUnit || 'Sq.Ft.',
     roi: p.roi || dossier.ROI || null,
     monthlyRent: p.monthlyRent || dossier.RentPM || null,
     rentStartDate: p.rentStartDate || dossier.RentStartDate || null,
@@ -285,7 +301,21 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     employeeName: p.employeeName || dossier.EmployeeName || null,
     employeeMobile: p.employeeMobile || dossier.EmployeeMobile || null,
     employeeEmail: p.employeeEmail || dossier.EmployeeEmail || null,
-    ...dossier
+    ...dossier,
+    customSchemaFields: (() => {
+      const ALIAS_IGNORE = new Set([
+        'name', 'location', 'sqft', 'sqft_num', 'bhk_num', 'bhk', 'featured',
+        'listing_type', 'loc_name', 'pt_name', 'developer', 'rera_number',
+        'locality', 'loc_city', 'type_name', 'image', 'all_images'
+      ]);
+      const extra: Record<string, any> = {};
+      for (const k of Object.keys(p || {})) {
+        if (!MANAGED_PROPERTY_COLUMNS.has(k) && !ALIAS_IGNORE.has(k) && p[k] !== null && p[k] !== undefined && String(p[k]).trim() !== '') {
+          extra[k] = p[k];
+        }
+      }
+      return extra;
+    })()
   };
 }
 
@@ -352,15 +382,15 @@ export function toHomepageSummary(p: PropertyItem): PropertyItem {
 
 export async function fetchAllProperties(forceFresh = false): Promise<PropertyItem[]> {
   const now = Date.now();
-  if (!forceFresh && cachedProperties && now - cachedProperties.timestamp < CACHE_TTL_MS) {
-    return cachedProperties.data;
+  if (!forceFresh && store.cachedProperties && now - store.cachedProperties.timestamp < CACHE_TTL_MS) {
+    return store.cachedProperties.data;
   }
 
-  if (!forceFresh && inflightFetchPromise) {
-    return inflightFetchPromise;
+  if (!forceFresh && store.inflightFetchPromise) {
+    return store.inflightFetchPromise;
   }
 
-  inflightFetchPromise = (async () => {
+  store.inflightFetchPromise = (async () => {
     try {
       const dbProps = await query(`
         ${PROPERTY_SELECT_SQL}
@@ -376,36 +406,36 @@ export async function fetchAllProperties(forceFresh = false): Promise<PropertyIt
           mapDbPropertyRow(p, purposesMap[String(p.id)] || [], true)
         );
 
-        propertyMapById.clear();
-        propertyMapBySlug.clear();
+        store.propertyMapById.clear();
+        store.propertyMapBySlug.clear();
         mapped.forEach((item) => {
           if (item.id !== undefined && item.id !== null) {
-            propertyMapById.set(String(item.id), item);
+            store.propertyMapById.set(String(item.id), item);
           }
           if (item.slug) {
-            propertyMapBySlug.set(item.slug.toLowerCase(), item);
+            store.propertyMapBySlug.set(item.slug.toLowerCase(), item);
           }
           const compSlug = getPropertySlug(item);
           if (compSlug) {
-            propertyMapBySlug.set(compSlug.toLowerCase(), item);
+            store.propertyMapBySlug.set(compSlug.toLowerCase(), item);
           }
         });
 
         const ts = Date.now();
-        cachedProperties = { data: mapped, timestamp: ts };
-        cachedHomepageProperties = { data: mapped.map(toHomepageSummary), timestamp: ts };
+        store.cachedProperties = { data: mapped, timestamp: ts };
+        store.cachedHomepageProperties = { data: mapped.map(toHomepageSummary), timestamp: ts };
         return mapped;
       }
     } catch (err) {
       console.warn('DB property fetch fallback:', err);
     } finally {
-      inflightFetchPromise = null;
+      store.inflightFetchPromise = null;
     }
 
     return ALL_FALLBACK_PROPERTIES;
   })();
 
-  return inflightFetchPromise;
+  return store.inflightFetchPromise;
 }
 
 /**
@@ -413,16 +443,16 @@ export async function fetchAllProperties(forceFresh = false): Promise<PropertyIt
  */
 export async function fetchHomepageProperties(forceFresh = false): Promise<PropertyItem[]> {
   const now = Date.now();
-  if (!forceFresh && cachedHomepageProperties && now - cachedHomepageProperties.timestamp < CACHE_TTL_MS) {
-    return cachedHomepageProperties.data;
+  if (!forceFresh && store.cachedHomepageProperties && now - store.cachedHomepageProperties.timestamp < CACHE_TTL_MS) {
+    return store.cachedHomepageProperties.data;
   }
 
   const all = await fetchAllProperties(forceFresh);
-  if (cachedHomepageProperties && cachedHomepageProperties.data.length > 0) {
-    return cachedHomepageProperties.data;
+  if (store.cachedHomepageProperties && store.cachedHomepageProperties.data.length > 0) {
+    return store.cachedHomepageProperties.data;
   }
   const summaries = all.map(toHomepageSummary);
-  cachedHomepageProperties = { data: summaries, timestamp: Date.now() };
+  store.cachedHomepageProperties = { data: summaries, timestamp: Date.now() };
   return summaries;
 }
 
@@ -431,8 +461,8 @@ export const getPropertyBySlugOrId = cache(async (identifier: string): Promise<P
   const decoded = decodeURIComponent(identifier).trim().toLowerCase();
 
   // Fast direct in-memory lookup
-  if (propertyMapById.has(decoded)) return propertyMapById.get(decoded)!;
-  if (propertyMapBySlug.has(decoded)) return propertyMapBySlug.get(decoded)!;
+  if (store.propertyMapById.has(decoded)) return store.propertyMapById.get(decoded)!;
+  if (store.propertyMapBySlug.has(decoded)) return store.propertyMapBySlug.get(decoded)!;
 
   // Fast single-row PostgreSQL lookup before falling back to scanning all rows
   try {
@@ -443,17 +473,10 @@ export const getPropertyBySlugOrId = cache(async (identifier: string): Promise<P
     const row = await queryOne(
       `
       SELECT 
-        p.id, p.slug, p.title as name, p.description, p.address as location,
-        p.price, p.rent, p."carpetArea" as sqft_num, p."builtupArea", p."saleableArea",
-        p."plotArea", p."minArea", p."maxArea", p."ratePsf", p."securityDeposit",
-        p."maintenanceCharges", p."propertyTax", p.facing, p."propertyAge",
-        p."transactionClassification", p."possessionName", p.status, p.roi,
-        p."monthlyRent", p."rentStartDate", p."lockinPeriod", p."leasePeriod",
-        p."searchKeywords", p."branchName", p."sourceName",
-        p."customerName", p."customerMobile", p."customerEmail",
-        p."employeeName", p."employeeMobile", p."employeeEmail",
-        p."refNumber", p."propertyName", p."buildingName", p."dossierData",
-        p.bedrooms as bhk_num, p.configuration, p."videoUrl", p."isFeatured" as featured,
+        p.*,
+        p.title as name, p.address as location,
+        p."carpetArea" as sqft_num,
+        p.bedrooms as bhk_num, p."isFeatured" as featured,
         p."listingType" as listing_type,
         COALESCE(proj.developer, '') as developer,
         COALESCE(proj."reraNumber", 'PRM/PUN/RERA/2026/0491') as rera_number,
@@ -481,8 +504,8 @@ export const getPropertyBySlugOrId = cache(async (identifier: string): Promise<P
     if (row) {
       const purposesMap = await getPurposesForProperties([row.id]);
       const item = mapDbPropertyRow(row, purposesMap[String(row.id)] || [], true);
-      propertyMapById.set(String(item.id), item);
-      if (item.slug) propertyMapBySlug.set(item.slug.toLowerCase(), item);
+      store.propertyMapById.set(String(item.id), item);
+      if (item.slug) store.propertyMapBySlug.set(item.slug.toLowerCase(), item);
       return item;
     }
   } catch (err) {
@@ -490,18 +513,18 @@ export const getPropertyBySlugOrId = cache(async (identifier: string): Promise<P
   }
 
   const all = await fetchAllProperties();
-  if (propertyMapById.has(decoded)) return propertyMapById.get(decoded)!;
-  if (propertyMapBySlug.has(decoded)) return propertyMapBySlug.get(decoded)!;
+  if (store.propertyMapById.has(decoded)) return store.propertyMapById.get(decoded)!;
+  if (store.propertyMapBySlug.has(decoded)) return store.propertyMapBySlug.get(decoded)!;
 
   const found = all.find((p) => matchesProperty(p, identifier));
   if (found) {
-    propertyMapBySlug.set(decoded, found);
+    store.propertyMapBySlug.set(decoded, found);
     return found;
   }
 
   const fallbackFound = ALL_FALLBACK_PROPERTIES.find((p) => matchesProperty(p, identifier));
   if (fallbackFound) {
-    propertyMapBySlug.set(decoded, fallbackFound);
+    store.propertyMapBySlug.set(decoded, fallbackFound);
     return fallbackFound;
   }
   return null;

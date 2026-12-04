@@ -7,6 +7,117 @@ import { parseAndNormalizeVideoUrl } from "@/lib/video-utils";
 import { clearPropertyCache } from "@/lib/property-data";
 import { processImageListAsync, saveImageIfBase64Async } from "@/lib/image-storage";
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
+import { applyExtendedSqlColumns, buildExtendedDossierPatch } from "@/lib/property-fields-sync";
+import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
+
+async function fetchHydratedAdminProperty(id: string) {
+  const updatedFull = await queryOne(`
+    SELECT 
+      p.*,
+      p.title AS name, p.address AS location,
+      p."carpetArea" AS sqft,
+      p."listingType" as listing_type,
+      COALESCE(
+        NULLIF(p.configuration, ''), 
+        CASE WHEN p.bedrooms IS NOT NULL AND p.bedrooms > 0 THEN p.bedrooms || ' BHK' ELSE pt.name END, 
+        'Commercial'
+      ) AS bhk,
+      loc.name as loc_name,
+      loc.city as loc_city,
+      loc.state as loc_state,
+      pt.name as pt_name,
+      proj.name as proj_name,
+      proj.developer,
+      COALESCE(img.url, 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800') as image,
+      imgs.urls as all_images
+    FROM "Property" p
+    LEFT JOIN "Location" loc ON p."locationId" = loc.id
+    LEFT JOIN "PropertyType" pt ON p."propertyTypeId" = pt.id
+    LEFT JOIN "Project" proj ON p."projectId" = proj.id
+    LEFT JOIN LATERAL (
+      SELECT url FROM "PropertyImage" 
+      WHERE "propertyId" = p.id 
+      ORDER BY "sortOrder" ASC LIMIT 1
+    ) img ON true
+    LEFT JOIN LATERAL (
+      SELECT array_agg(url ORDER BY "sortOrder" ASC) as urls 
+      FROM "PropertyImage" 
+      WHERE "propertyId" = p.id
+    ) imgs ON true
+    WHERE p.id = $1;
+  `, [id]);
+
+  if (!updatedFull) return null;
+
+  const { cleanDescription, dossier: embeddedDossier } = parseDossierData(updatedFull.description || '');
+  const mergedDossier = {
+    ...(updatedFull.dossierData && typeof updatedFull.dossierData === 'object' ? updatedFull.dossierData : {}),
+    ...embeddedDossier
+  };
+  const resolvedPrice = resolvePropertyPrice(updatedFull, mergedDossier);
+
+  const rawImages: string[] = (updatedFull.all_images && Array.isArray(updatedFull.all_images))
+    ? updatedFull.all_images.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
+    : [];
+  const images = rawImages.length > 0 ? rawImages : (updatedFull.image ? [updatedFull.image] : []);
+
+  const purposesMap = await getPurposesForProperties([id]);
+  const assignedPurposes = purposesMap[String(id)] || [];
+
+  return {
+    ...updatedFull,
+    price: resolvedPrice.numPrice,
+    images,
+    image: images[0] || updatedFull.image,
+    videoUrl: updatedFull.videoUrl ? String(updatedFull.videoUrl).trim() : '',
+    priceFormatted: resolvedPrice.formattedPrice,
+    priceRaw: resolvedPrice.numPrice,
+    priceSuffix: resolvedPrice.priceSuffix,
+    listingType: updatedFull.listingType || updatedFull.listing_type || 'Sale',
+    businessPurposes: assignedPurposes,
+    businessPurposeIds: assignedPurposes.map((bp: any) => bp.id),
+    dossier: mergedDossier,
+    description: cleanDescription || updatedFull.description,
+    highlights: mergedDossier.highlights || [],
+    connectivity: mergedDossier.connectivity || [],
+    amenitiesList: mergedDossier.amenitiesList || [],
+    reraNumber: mergedDossier.reraNumber || '',
+    possession: mergedDossier.possession || updatedFull.status || '',
+    availableUnits: mergedDossier.availableUnits || mergedDossier.AvailableUnits || '',
+    rpsStatus: mergedDossier.rpsStatus || '',
+    legalVettingText: mergedDossier.legalVettingText || '',
+    hideName: Boolean(mergedDossier.hideName),
+    hidePrice: Boolean(mergedDossier.hidePrice),
+    hideRera: Boolean(mergedDossier.hideRera),
+    hideComplianceTab: Boolean(mergedDossier.hideComplianceTab),
+    hideCostSheet: Boolean(mergedDossier.hideCostSheet),
+    hideAmenities: Boolean(mergedDossier.hideAmenities),
+    hideHighlights: Boolean(mergedDossier.hideHighlights),
+    hideConnectivity: Boolean(mergedDossier.hideConnectivity),
+    customCostSheet: mergedDossier.customCostSheet,
+    isSafe: Boolean(mergedDossier.isSafe)
+  };
+}
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const hydrated = await fetchHydratedAdminProperty(id);
+    if (!hydrated) {
+      return NextResponse.json({ success: false, error: 'Property not found' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, property: hydrated });
+  } catch (error: any) {
+    console.error("GET /api/admin/properties/[id] error:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Failed to fetch property" },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -44,7 +155,7 @@ export async function PATCH(
     if (hasRentInput) {
       const rawRent = body.rent !== undefined ? body.rent : body.monthlyRent;
       if (rawRent === null || String(rawRent).trim() === "") {
-        parsedRentInput = 0;
+        parsedRentInput = null;
       } else {
         const parsed = parseIndianPriceToNumber(rawRent);
         parsedRentInput = parsed !== null ? Math.max(0, parsed) : null;
@@ -53,11 +164,14 @@ export async function PATCH(
 
     // 3. Location / Address & locationId
     const addressVal = body.address !== undefined ? body.address : body.location;
-    if (addressVal !== undefined && typeof addressVal === "string" && addressVal.trim()) {
-      const trimmedAddress = addressVal.trim();
-      colUpdates.set("address", trimmedAddress);
+    const localityVal = body.locality !== undefined ? String(body.locality).trim() : "";
+    if ((addressVal !== undefined && typeof addressVal === "string" && addressVal.trim()) || localityVal) {
+      const trimmedAddress = typeof addressVal === "string" && addressVal.trim() ? addressVal.trim() : localityVal;
+      if (typeof addressVal === "string" && addressVal.trim()) {
+        colUpdates.set("address", trimmedAddress);
+      }
 
-      const locFirst = trimmedAddress.split(/[,–-]/)[0].trim();
+      const locFirst = localityVal || trimmedAddress.split(/[,–-]/)[0].trim();
       let matchedLoc = await queryOne(
         `SELECT id FROM "Location" WHERE LOWER(name) = LOWER($1) OR LOWER(name) = LOWER($2) LIMIT 1;`,
         [locFirst, trimmedAddress]
@@ -160,7 +274,9 @@ export async function PATCH(
     }
 
     // 6. Description, Dossier Data & Synchronized Price / Rent metadata
+    const extendedDossierPatch = buildExtendedDossierPatch(body);
     const hasDossierUpdates =
+      Object.keys(extendedDossierPatch).length > 0 ||
       body.highlights !== undefined ||
       body.connectivity !== undefined ||
       body.amenitiesList !== undefined ||
@@ -218,16 +334,18 @@ export async function PATCH(
       if (isRentListing && hasPriceInput && parsedPriceInput !== null) {
         colUpdates.set("rent", parsedPriceInput);
         colUpdates.set('"monthlyRent"', parsedPriceInput);
-      } else if (body.listingType !== undefined && !isRentListing) {
-        colUpdates.set("rent", null);
-        colUpdates.set('"monthlyRent"', null);
-      }
-      if (hasRentInput && parsedRentInput !== null) {
+      } else if (hasRentInput && parsedRentInput !== null) {
         colUpdates.set("rent", parsedRentInput);
         colUpdates.set('"monthlyRent"', parsedRentInput);
         if (!hasPriceInput && isRentListing) {
           colUpdates.set("price", parsedRentInput);
         }
+      } else if (hasRentInput && parsedRentInput === null) {
+        colUpdates.set("rent", null);
+        colUpdates.set('"monthlyRent"', null);
+      } else if (body.listingType !== undefined && !isRentListing) {
+        colUpdates.set("rent", null);
+        colUpdates.set('"monthlyRent"', null);
       }
 
       const syncedPriceNum =
@@ -241,6 +359,7 @@ export async function PATCH(
         ...existingDossier,
         ...incomingDescDossier,
         ...(body.dossier || {}),
+        ...extendedDossierPatch,
         highlights: body.highlights !== undefined ? body.highlights : existingDossier.highlights,
         connectivity: body.connectivity !== undefined ? body.connectivity : existingDossier.connectivity,
         amenitiesList: body.amenitiesList !== undefined ? body.amenitiesList : existingDossier.amenitiesList,
@@ -290,17 +409,22 @@ export async function PATCH(
     // 7. Status & PublishStatus
     if (body.status !== undefined) {
       const s = String(body.status).trim();
-      if (s === "Draft") {
-        colUpdates.set('"publishStatus"', "Draft");
-      } else if (s === "Published") {
-        colUpdates.set('"publishStatus"', "Published");
+      if (s === "Draft" || s === "Published") {
+        colUpdates.set('"publishStatus"', s);
       } else {
         colUpdates.set("status", s || "Possession on Request");
-        colUpdates.set('"publishStatus"', "Published");
       }
-    } else if (body.publishStatus !== undefined) {
+    }
+    if (body.publishStatus !== undefined) {
       colUpdates.set('"publishStatus"', body.publishStatus === "Draft" ? "Draft" : "Published");
     }
+
+    // Apply all extended PostgreSQL columns (Area, Financial, Specs, CRM Owner & Sales Rep)
+    applyExtendedSqlColumns(body, colUpdates);
+
+    // Apply any dynamically added PostgreSQL "Property" schema columns
+    const { extraColumns } = await getDynamicPropertySchema();
+    applyDynamicExtraColumns(body, colUpdates, extraColumns);
 
     // 7. Video URL
     if (body.videoUrl !== undefined) {
@@ -423,69 +547,12 @@ export async function PATCH(
     }
 
     // 11. Fetch Full Updated Property with joined images, videoUrl, location, and developer
-    const updatedFull = await queryOne(`
-      SELECT 
-        p.id, p.title AS name, p.title, p.slug, p.address AS location, p.description,
-        p.price, p.rent, p."monthlyRent", p."dossierData", p."carpetArea" AS sqft, 
-        p.bedrooms,
-        p.configuration,
-        p."listingType" as listing_type,
-        p."listingType",
-        COALESCE(
-          NULLIF(p.configuration, ''), 
-          CASE WHEN p.bedrooms IS NOT NULL AND p.bedrooms > 0 THEN p.bedrooms || ' BHK' ELSE pt.name END, 
-          'Commercial'
-        ) AS bhk,
-        p.status, p."publishStatus", p."isFeatured",
-        p."videoUrl",
-        p."createdAt", p."updatedAt",
-        loc.name as loc_name,
-        pt.name as pt_name,
-        proj.developer,
-        COALESCE(img.url, 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800') as image,
-        imgs.urls as all_images
-      FROM "Property" p
-      LEFT JOIN "Location" loc ON p."locationId" = loc.id
-      LEFT JOIN "PropertyType" pt ON p."propertyTypeId" = pt.id
-      LEFT JOIN "Project" proj ON p."projectId" = proj.id
-      LEFT JOIN LATERAL (
-        SELECT url FROM "PropertyImage" 
-        WHERE "propertyId" = p.id 
-        ORDER BY "sortOrder" ASC LIMIT 1
-      ) img ON true
-      LEFT JOIN LATERAL (
-        SELECT array_agg(url ORDER BY "sortOrder" ASC) as urls 
-        FROM "PropertyImage" 
-        WHERE "propertyId" = p.id
-      ) imgs ON true
-      WHERE p.id = $1;
-    `, [id]);
-
-    const { cleanDescription, dossier: embeddedDossier } = parseDossierData(updatedFull?.description || '');
-    const mergedDossier = {
-      ...(updatedFull?.dossierData && typeof updatedFull.dossierData === 'object' ? updatedFull.dossierData : {}),
-      ...embeddedDossier
-    };
-    const resolvedPrice = resolvePropertyPrice(updatedFull || {}, mergedDossier);
-
-    const rawImages: string[] = (updatedFull?.all_images && Array.isArray(updatedFull.all_images))
-      ? updatedFull.all_images.filter((u: any) => typeof u === 'string' && u.trim().length > 0)
-      : [];
-    const images = rawImages.length > 0 ? rawImages : (updatedFull?.image ? [updatedFull.image] : []);
-
-    const purposesMap = await getPurposesForProperties([id]);
-    const assignedPurposes = purposesMap[String(id)] || [];
+    const hydratedProperty = await fetchHydratedAdminProperty(id);
 
     clearPropertyCache();
     try {
       revalidatePath('/', 'layout');
-      revalidatePath('/admin');
-      revalidatePath('/crm');
-      revalidatePath('/api/properties');
-      revalidatePath('/api/admin/properties');
-    } catch { }
-    try {
-      revalidatePath('/', 'layout');
+      revalidatePath('/properties', 'layout');
       revalidatePath('/admin');
       revalidatePath('/crm');
       revalidatePath('/api/properties');
@@ -494,40 +561,8 @@ export async function PATCH(
 
     return NextResponse.json({
       success: true,
-      message: `Property "${updatedFull?.name || id}" updated successfully!`,
-      property: {
-        ...updatedFull,
-        price: resolvedPrice.numPrice,
-        images,
-        image: images[0] || updatedFull?.image,
-        videoUrl: updatedFull?.videoUrl ? String(updatedFull.videoUrl).trim() : '',
-        priceFormatted: resolvedPrice.formattedPrice,
-        priceRaw: resolvedPrice.numPrice,
-        priceSuffix: resolvedPrice.priceSuffix,
-        listingType: updatedFull?.listingType || updatedFull?.listing_type || 'Sale',
-        businessPurposes: assignedPurposes,
-        businessPurposeIds: assignedPurposes.map((bp: any) => bp.id),
-        dossier: mergedDossier,
-        description: cleanDescription || updatedFull?.description,
-        highlights: mergedDossier.highlights || [],
-        connectivity: mergedDossier.connectivity || [],
-        amenitiesList: mergedDossier.amenitiesList || [],
-        reraNumber: mergedDossier.reraNumber || '',
-        possession: mergedDossier.possession || updatedFull?.status || '',
-        availableUnits: mergedDossier.availableUnits || mergedDossier.AvailableUnits || '',
-        rpsStatus: mergedDossier.rpsStatus || '',
-        legalVettingText: mergedDossier.legalVettingText || '',
-        hideName: Boolean(mergedDossier.hideName),
-        hidePrice: Boolean(mergedDossier.hidePrice),
-        hideRera: Boolean(mergedDossier.hideRera),
-        hideComplianceTab: Boolean(mergedDossier.hideComplianceTab),
-        hideCostSheet: Boolean(mergedDossier.hideCostSheet),
-        hideAmenities: Boolean(mergedDossier.hideAmenities),
-        hideHighlights: Boolean(mergedDossier.hideHighlights),
-        hideConnectivity: Boolean(mergedDossier.hideConnectivity),
-        customCostSheet: mergedDossier.customCostSheet,
-        isSafe: Boolean(mergedDossier.isSafe)
-      }
+      message: `Property "${hydratedProperty?.name || id}" updated successfully!`,
+      property: hydratedProperty
     });
   } catch (error: any) {
     console.error("PATCH /api/admin/properties/[id] error:", error);

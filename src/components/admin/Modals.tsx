@@ -30,7 +30,8 @@ import {
   RotateCcw,
   Eye,
   EyeOff,
-  Calculator
+  Calculator,
+  SlidersHorizontal
 } from 'lucide-react';
 import { HomepageSectionItem } from './types';
 import { CATEGORY_OPTIONS } from '@/lib/categories-data';
@@ -47,6 +48,14 @@ import {
 } from '@/lib/dossier-parser';
 import { parseAndNormalizeVideoUrl } from '@/lib/video-utils';
 import { parseIndianPriceToNumber, formatIndianPrice } from '@/lib/price-utils';
+import { PropertyAllFieldsForm, useDynamicPropertySchema } from './PropertyAllFieldsForm';
+import {
+  ExtendedPropertyFields,
+  EMPTY_EXTENDED_FIELDS,
+  extractExtendedFields,
+  buildExtendedDossierPatch,
+  extractDynamicColumnValues
+} from '@/lib/property-fields-sync';
 
 // ================= SHARED IMAGE UPLOAD HELPERS =================
 async function compressImageIfNeeded(file: File): Promise<File> {
@@ -317,6 +326,12 @@ export function AddPropertyModal({
   const [rpsStatus, setRpsStatus] = useState('100% Clear Title • Zero Encumbrances');
   const [isAiStructuring, setIsAiStructuring] = useState(false);
   const [uploadingSlots, setUploadingSlots] = useState<{ [key: number]: boolean }>({});
+  const [showAllExtendedFields, setShowAllExtendedFields] = useState(false);
+  const [extendedFields, setExtendedFields] = useState<ExtendedPropertyFields>({ ...EMPTY_EXTENDED_FIELDS });
+  const dynamicSchemaColumns = useDynamicPropertySchema(isOpen);
+  const [dynamicValues, setDynamicValues] = useState<Record<string, string>>({});
+  const [liveProperty, setLiveProperty] = useState<any>(null);
+  const dirtyExtendedRef = React.useRef(false);
 
   const handleAiStandardize = async () => {
     if (!description.trim()) {
@@ -1064,6 +1079,35 @@ export function AddPropertyModal({
             />
           </div>
 
+          {/* Expandable All Structured Fields Section */}
+          <div className="border border-zinc-200 rounded-xl overflow-hidden bg-zinc-50/70">
+            <button
+              type="button"
+              onClick={() => setShowAllExtendedFields((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left bg-white hover:bg-zinc-50 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2 font-bold text-zinc-900">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
+                <span>All Specifications, Location, Area, Financial &amp; CRM Fields</span>
+              </span>
+              <span className="text-[11px] font-bold text-amber-700">
+                {showAllExtendedFields ? 'Hide Fields' : '+ Expand All Fields'}
+              </span>
+            </button>
+            {showAllExtendedFields && (
+              <div className="p-3 border-t border-zinc-200 bg-white">
+                <PropertyAllFieldsForm
+                  fields={extendedFields}
+                  onChange={setExtendedFields}
+                  defaultOpenAll={false}
+                  dynamicColumns={dynamicSchemaColumns}
+                  dynamicValues={dynamicValues}
+                  onDynamicChange={setDynamicValues}
+                />
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-between pt-2">
             <span className="font-medium text-zinc-700">Publish immediately on website</span>
             <button
@@ -1093,7 +1137,13 @@ export function AddPropertyModal({
               if (!name.trim()) return alert('Please enter property name');
               const cleanImages = images.map((u) => u.trim()).filter(Boolean);
               const finalConfig = (bhk || customConfig).trim() || 'Commercial';
+              const extendedDossierPatch = buildExtendedDossierPatch({
+                ...extendedFields,
+                sqft,
+                possession: status
+              });
               const finalDesc = embedDossierData(formatPropertyDescription(description.trim()), {
+                ...extendedDossierPatch,
                 reraNumber: reraNumber.trim(),
                 rpsStatus: rpsStatus.trim(),
                 availableUnits: availableUnits.trim() || undefined,
@@ -1109,6 +1159,8 @@ export function AddPropertyModal({
               });
 
               onAdd({
+                ...extendedFields,
+                customSchemaFields: dynamicValues,
                 title: name,
                 name,
                 hideName,
@@ -1143,6 +1195,8 @@ export function AddPropertyModal({
                 })(),
                 publishStatus: publishOnWebsite ? 'Published' : 'Draft'
               });
+              setExtendedFields({ ...EMPTY_EXTENDED_FIELDS });
+              setDynamicValues({});
               onClose();
             }}
             className="px-4 py-2 text-xs font-semibold text-white bg-black hover:bg-zinc-800 rounded-lg transition shadow-xs cursor-pointer disabled:opacity-50"
@@ -1188,7 +1242,13 @@ export function EditPropertyModal({
   const [isSaving, setIsSaving] = useState(false);
 
   // Screenshot Dossier & Full Specifications States
-  const [activeTab, setActiveTab] = useState<'overview' | 'dossier' | 'financials' | 'amenities' | 'compliance' | 'media'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'all_fields' | 'dossier' | 'financials' | 'amenities' | 'compliance' | 'media'>('overview');
+  const [extendedFields, setExtendedFields] = useState<ExtendedPropertyFields>({ ...EMPTY_EXTENDED_FIELDS });
+  const dynamicSchemaColumns = useDynamicPropertySchema(isOpen);
+  const [dynamicValues, setDynamicValues] = useState<Record<string, string>>({});
+  const [liveProperty, setLiveProperty] = useState<any>(null);
+  const dirtyExtendedRef = React.useRef(false);
+  const [publishStatus, setPublishStatus] = useState<'Published' | 'Draft'>('Published');
   const [highlights, setHighlights] = useState<string[]>([]);
   const [newHighlight, setNewHighlight] = useState('');
   const [connectivity, setConnectivity] = useState<string[]>([]);
@@ -1289,6 +1349,12 @@ export function EditPropertyModal({
       setSqft(sStr.toLowerCase().includes('sq') ? sStr : (sStr ? `${sStr} Sq.Ft.` : ''));
 
       setStatus(property.status || property.publishStatus || 'Possession on Request');
+      setPublishStatus(
+        String(property.publishStatus || property.status || '').toLowerCase() === 'draft'
+          ? 'Draft'
+          : 'Published'
+      );
+      setExtendedFields(extractExtendedFields(property));
 
       // Parse dossier metadata
       const { cleanDescription, dossier } = parseDossierData(property.description || '');
@@ -1412,8 +1478,37 @@ export function EditPropertyModal({
       }
       setSelectedPurposes(existingPIds);
       setUploadingSlots({});
+      dirtyExtendedRef.current = false;
+      setLiveProperty(property);
     }
   }, [property]);
+
+  // Silently fetch fresh full DB row (p.*, loc_city, loc_state, proj_name, dossierData) on open
+  React.useEffect(() => {
+    if (!isOpen || !property?.id) return;
+    let active = true;
+    fetch(`/api/admin/properties/${property.id}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !data.property) return;
+        setLiveProperty(data.property);
+        if (!dirtyExtendedRef.current) {
+          setExtendedFields(extractExtendedFields(data.property));
+          setDynamicValues(extractDynamicColumnValues(data.property, dynamicSchemaColumns));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, property?.id]);
+
+  React.useEffect(() => {
+    const sourceProp = liveProperty || property;
+    if (sourceProp && !dirtyExtendedRef.current) {
+      setDynamicValues(extractDynamicColumnValues(sourceProp, dynamicSchemaColumns));
+    }
+  }, [property, liveProperty, dynamicSchemaColumns]);
 
   if (!isOpen || !property) return null;
 
@@ -1562,14 +1657,23 @@ export function EditPropertyModal({
       const cleanVideo = pVid.isValid ? (pVid.type === 'youtube' || pVid.type === 'vimeo' ? pVid.normalizedUrl : pVid.embedUrl || videoUrl.trim()) : videoUrl.trim();
       const finalConfig = (bhk || customConfig).trim() || 'Commercial';
 
-      const { dossier: existingDossier } = parseDossierData(property?.description || '');
+      const sourceProp = liveProperty || property;
+      const { dossier: existingDossier } = parseDossierData(sourceProp?.description || '');
       const parsedEditedPrice = parseIndianPriceToNumber(price);
       const syncedExpectedPrice =
         parsedEditedPrice !== null
           ? (parsedEditedPrice > 0 ? formatIndianPrice(parsedEditedPrice) : '0')
           : existingDossier.ExpectedPrice;
+      const extendedDossierPatch = buildExtendedDossierPatch({
+        ...extendedFields,
+        sqft,
+        possession
+      });
       const updatedDossierFields: Record<string, any> = {
+        ...(sourceProp?.dossierData && typeof sourceProp.dossierData === 'object' ? sourceProp.dossierData : {}),
+        ...(sourceProp?.dossier && typeof sourceProp.dossier === 'object' ? sourceProp.dossier : {}),
         ...existingDossier,
+        ...extendedDossierPatch,
         ...(syncedExpectedPrice !== undefined ? { ExpectedPrice: syncedExpectedPrice } : {}),
         ...(listingType === 'Rent' && syncedExpectedPrice !== undefined ? { RentPM: syncedExpectedPrice } : {}),
         ...(existingDossier.Price !== undefined && syncedExpectedPrice !== undefined ? { Price: syncedExpectedPrice } : {}),
@@ -1598,6 +1702,8 @@ export function EditPropertyModal({
       const finalDescription = embedDossierData(formatPropertyDescription(description.trim()), updatedDossierFields);
 
       await onSave(property.id, {
+        ...extendedFields,
+        customSchemaFields: dynamicValues,
         name: name.trim(),
         title: name.trim(),
         hideName: Boolean(hideName),
@@ -1623,7 +1729,7 @@ export function EditPropertyModal({
         status: possession || status,
         possession: possession.trim(),
         availableUnits: availableUnits.trim(),
-        publishStatus: status === 'Draft' ? 'Draft' : 'Published',
+        publishStatus: publishStatus === 'Draft' || status === 'Draft' ? 'Draft' : 'Published',
         businessPurposeIds: selectedPurposes,
         businessPurposes: selectedPurposes,
         description: finalDescription,
@@ -1677,6 +1783,17 @@ export function EditPropertyModal({
           >
             <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>Overview &amp; Display</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('all_fields')}
+            className={`py-1.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === 'all_fields'
+                ? 'bg-white text-zinc-950 shadow-xs font-black'
+                : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>All Specs &amp; Fields</span>
           </button>
           <button
             type="button"
@@ -2042,7 +2159,7 @@ export function EditPropertyModal({
                 <button
                   type="button"
                   onClick={() => setHideBreadcrumbs(!hideBreadcrumbs)}
-                  className={`flex items-center justify-between p-2 rounded-lg border text-left cursor-pointer transition sm:col-span-2 ${hideBreadcrumbs
+                  className={`flex items-center justify-between p-2 rounded-lg border text-left cursor-pointer transition ${hideBreadcrumbs
                       ? 'bg-amber-100 border-amber-400 text-amber-950 font-bold'
                       : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50'
                     }`}
@@ -2050,6 +2167,21 @@ export function EditPropertyModal({
                   <span className="text-[11px]">Hide Breadcrumbs Navigation (Home / Properties / ...)</span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 border border-zinc-200">
                     {hideBreadcrumbs ? '🔒 Hidden' : '👁️ Visible'}
+                  </span>
+                </button>
+
+                {/* Toggle 8: Website Publish Status */}
+                <button
+                  type="button"
+                  onClick={() => setPublishStatus(publishStatus === 'Published' ? 'Draft' : 'Published')}
+                  className={`flex items-center justify-between p-2 rounded-lg border text-left cursor-pointer transition ${publishStatus === 'Published'
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
+                      : 'bg-zinc-100 border-zinc-300 text-zinc-700 hover:bg-zinc-200/70'
+                    }`}
+                >
+                  <span className="text-[11px]">Website Publish Status</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/90 border border-zinc-200">
+                    {publishStatus === 'Published' ? 'Published' : 'Draft'}
                   </span>
                 </button>
               </div>
@@ -2092,7 +2224,27 @@ export function EditPropertyModal({
           </div>
         )}
 
-        {/* Tab 2: Executive Dossier */}
+        {/* Tab 2: All Specifications, Location, Area, Financial & CRM Fields */}
+        {activeTab === 'all_fields' && (
+          <div className="space-y-3 text-xs overflow-y-auto pr-1 flex-1 animate-in fade-in">
+            <PropertyAllFieldsForm
+              fields={extendedFields}
+              onChange={(next) => {
+                dirtyExtendedRef.current = true;
+                setExtendedFields(next);
+              }}
+              defaultOpenAll={true}
+              dynamicColumns={dynamicSchemaColumns}
+              dynamicValues={dynamicValues}
+              onDynamicChange={(next) => {
+                dirtyExtendedRef.current = true;
+                setDynamicValues(next);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Tab 3: Executive Dossier */}
         {activeTab === 'dossier' && (
           <div className="space-y-4 text-xs overflow-y-auto pr-1 flex-1 animate-in fade-in">
             {/* Engineering & Architectural Highlights */}

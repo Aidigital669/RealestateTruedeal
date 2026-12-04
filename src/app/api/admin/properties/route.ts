@@ -7,6 +7,8 @@ import { parseAndNormalizeVideoUrl } from "@/lib/video-utils";
 import { clearPropertyCache } from "@/lib/property-data";
 import { processImageListAsync } from "@/lib/image-storage";
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
+import { applyExtendedSqlColumns, buildExtendedDossierPatch } from "@/lib/property-fields-sync";
+import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
 
 export const dynamic = 'force-dynamic';
 
@@ -17,22 +19,20 @@ export async function GET(req: NextRequest) {
 
     let sql = `
       SELECT 
-        p.id, p.title AS name, p.slug, p.address AS location, p.description,
-        p.price, p.rent, p."monthlyRent", p."dossierData", p."carpetArea" AS sqft, 
-        p.bedrooms,
-        p.configuration,
+        p.*,
+        p.title AS name, p.address AS location,
+        p."carpetArea" AS sqft,
         p."listingType" as listing_type,
-        p."listingType",
         COALESCE(
           NULLIF(p.configuration, ''), 
           CASE WHEN p.bedrooms IS NOT NULL AND p.bedrooms > 0 THEN p.bedrooms || ' BHK' ELSE pt.name END, 
           'Commercial'
         ) AS bhk,
-        p.status, p."publishStatus", p."isFeatured",
-        p."videoUrl",
-        p."createdAt",
         loc.name as loc_name,
+        loc.city as loc_city,
+        loc.state as loc_state,
         pt.name as pt_name,
+        proj.name as proj_name,
         proj.developer,
         COALESCE(imgs.urls[1], 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800') as image,
         imgs.urls as all_images
@@ -56,13 +56,17 @@ export async function GET(req: NextRequest) {
 
     sql += ` ORDER BY p."createdAt" DESC;`;
 
-    const properties = await query(sql, params);
+    const [properties, { extraColumns: schemaColumns }] = await Promise.all([
+      query(sql, params),
+      getDynamicPropertySchema()
+    ]);
     const propIds = properties.map((p: any) => p.id);
     const purposesMap = await getPurposesForProperties(propIds);
 
     return NextResponse.json({
       success: true,
       count: properties.length,
+      schemaColumns,
       properties: properties.map((p: any) => {
         const assignedPurposes = purposesMap[String(p.id)] || [];
         const rawImages: string[] = (p.all_images && Array.isArray(p.all_images))
@@ -153,8 +157,8 @@ export async function POST(req: NextRequest) {
 
     // 1. Resolve Location / Locality
     let locationId = 11; // default fallback (Koregaon Park / Baner)
-    const rawLoc = (location || "Baner, Pune").trim();
-    const locFirst = rawLoc.split(/[,–-]/)[0].trim();
+    const rawLoc = (location || (body.locality ? String(body.locality).trim() : "") || "Baner, Pune").trim();
+    const locFirst = (body.locality ? String(body.locality).trim() : "") || rawLoc.split(/[,–-]/)[0].trim();
 
     let matchedLoc = await queryOne(
       `SELECT id FROM "Location" WHERE LOWER(name) = LOWER($1) OR LOWER(name) = LOWER($2) LIMIT 1;`,
@@ -250,7 +254,9 @@ export async function POST(req: NextRequest) {
       if (proj) projectId = proj.id;
     }
 
+    const extendedDossierPatch = buildExtendedDossierPatch(body);
     const dossierPayload = {
+      ...extendedDossierPatch,
       highlights: Array.isArray(highlights) ? highlights : undefined,
       connectivity: Array.isArray(connectivity) ? connectivity : undefined,
       amenitiesList: Array.isArray(amenitiesList) ? amenitiesList : undefined,
@@ -294,7 +300,7 @@ export async function POST(req: NextRequest) {
       )
       VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8,
-        $9, $10, $11, $12, $13, $14, $15, 'Sq.Ft.', $16, $17, $18, true,
+        $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
         NOW(), NOW()
       )
       RETURNING *;
@@ -314,10 +320,34 @@ export async function POST(req: NextRequest) {
       finalListingType === 'Rent' ? numPrice : null,
       JSON.stringify(dossierPayload),
       numArea,
+      (body.areaUnit && String(body.areaUnit).trim()) || 'Sq.Ft.',
       numBedrooms,
       rawType || null,
-      cleanVideoUrl
+      cleanVideoUrl,
+      body.isFeatured !== undefined ? Boolean(body.isFeatured) : true
     ]);
+
+    let finalCreatedProp = newProp;
+    if (newProp?.id) {
+      const extCols = new Map<string, any>();
+      applyExtendedSqlColumns(body, extCols);
+      const { extraColumns } = await getDynamicPropertySchema();
+      applyDynamicExtraColumns(body, extCols, extraColumns);
+      if (extCols.size > 0) {
+        const extUpdates: string[] = [];
+        const extVals: any[] = [];
+        for (const [col, val] of extCols.entries()) {
+          extVals.push(val);
+          extUpdates.push(`${col} = $${extVals.length}`);
+        }
+        extVals.push(newProp.id);
+        const updatedExt = await queryOne<any>(
+          `UPDATE "Property" SET ${extUpdates.join(", ")}, "updatedAt" = NOW() WHERE id = $${extVals.length} RETURNING *;`,
+          extVals
+        );
+        if (updatedExt) finalCreatedProp = updatedExt;
+      }
+    }
 
     const rawImagesToInsert: string[] = (Array.isArray(images) && images.length > 0)
       ? images.map((u: any) => String(u || '').trim()).filter((u: string) => u.length > 0)
@@ -346,6 +376,7 @@ export async function POST(req: NextRequest) {
     clearPropertyCache();
     try {
       revalidatePath('/', 'layout');
+      revalidatePath('/properties', 'layout');
       revalidatePath('/admin');
       revalidatePath('/crm');
       revalidatePath('/api/properties');
@@ -356,7 +387,7 @@ export async function POST(req: NextRequest) {
       success: true,
       message: `Property "${trimmedTitle}" published to catalog successfully!`,
       property: {
-        ...newProp,
+        ...finalCreatedProp,
         priceFormatted: formatIndianPrice(numPrice),
         priceRaw: numPrice,
         listingType: finalListingType,

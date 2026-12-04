@@ -138,6 +138,7 @@ export interface PropertyItem {
     brokerage?: string;
     totalLandedOutlay?: string;
   };
+  customSchemaFields?: Record<string, any>;
 }
 
 export const ALL_FALLBACK_PROPERTIES: PropertyItem[] = [];

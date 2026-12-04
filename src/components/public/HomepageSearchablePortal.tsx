@@ -250,6 +250,41 @@ export interface HomepageSearchablePortalProps {
 import { isZeroPrice, formatPriceDisplay } from '@/lib/price-utils';
 export { isZeroPrice, formatPriceDisplay };
 
+function renderTypologyBadgeBlock(row: PropertyItem) {
+  const rawVal = row.configuration || row.bhk || '';
+  const isPreleased = /\b(?:preleased|pre-leased)\b/i.test(rawVal);
+  const isPreLaunch = /\b(?:prelaunch|pre-launch)\b/i.test(rawVal);
+  const isNew = /\bnew\b/i.test(rawVal);
+  const baseCategory = rawVal
+    .replace(/\s*\((?:Preleased|New|PreLaunch|Pre-Launch)\)\s*/gi, '')
+    .replace(/^(?:Preleased|Pre-Leased|New|PreLaunch|Pre-Launch)\s+/gi, '')
+    .trim();
+
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <span className="font-bold text-zinc-800">{baseCategory || rawVal}</span>
+        {isPreleased && (
+          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+            Preleased
+          </span>
+        )}
+        {isPreLaunch && (
+          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-purple-100 text-purple-900 border border-purple-300">
+            PreLaunch
+          </span>
+        )}
+        {isNew && !isPreleased && !isPreLaunch && (
+          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+            New
+          </span>
+        )}
+      </div>
+      <div className="text-[10px] text-zinc-400 font-medium">{cleanSqft(row.sqft)}</div>
+    </div>
+  );
+}
+
 export function cleanSqft(sqft?: any): string {
   try {
     if (sqft === undefined || sqft === null || sqft === '' || sqft === '—' || sqft === '-') return '';
@@ -3907,40 +3942,7 @@ export function HomepageSearchablePortal({
                               <span className="font-semibold text-zinc-800">{row.locality || 'Pune'}</span>
                             </td>
                             <td className="px-5 py-3.5" onMouseEnter={handleTablePropertyLeave}>
-                              {(() => {
-                                const rawVal = row.configuration || row.bhk || '';
-                                const isPreleased = /\b(?:preleased|pre-leased)\b/i.test(rawVal);
-                                const isPreLaunch = /\b(?:prelaunch|pre-launch)\b/i.test(rawVal);
-                                const isNew = /\bnew\b/i.test(rawVal);
-                                const baseCategory = rawVal
-                                  .replace(/\s*\((?:Preleased|New|PreLaunch|Pre-Launch)\)\s*/gi, '')
-                                  .replace(/^(?:Preleased|Pre-Leased|New|PreLaunch|Pre-Launch)\s+/gi, '')
-                                  .trim();
-
-                                return (
-                                  <div>
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="font-bold text-zinc-800">{baseCategory || rawVal}</span>
-                                      {isPreleased && (
-                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                                          Preleased
-                                        </span>
-                                      )}
-                                      {isPreLaunch && (
-                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-purple-100 text-purple-900 border border-purple-300">
-                                          PreLaunch
-                                        </span>
-                                      )}
-                                      {isNew && !isPreleased && !isPreLaunch && (
-                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                          New
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div className="text-[10px] text-zinc-400 font-medium">{cleanSqft(row.sqft)}</div>
-                                  </div>
-                                );
-                              })()}
+                              {renderTypologyBadgeBlock(row)}
                             </td>
                             <td className="px-5 py-3.5" onMouseEnter={handleTablePropertyLeave}>
                               {formatPriceDisplay(row.price) === 'Price on Request' || row.hidePrice ? (
@@ -4069,53 +4071,35 @@ export function HomepageSearchablePortal({
                                   )}
                                 </span>
                               </Link>
-                              {(() => {
-                                const bldgOrDev = (row.developer && !/anv\b/i.test(row.developer))
-                                  ? row.developer
-                                  : (row.buildingName || (row as any)?.dossier?.BuildingName);
-                                if (!bldgOrDev) return null;
-                                return (
-                                  <div className="text-[11px] text-zinc-500 font-medium truncate mt-0.5 flex items-center gap-1">
-                                    <Building2 className="w-3 h-3 text-zinc-400 shrink-0" />
-                                    <span>{bldgOrDev}</span>
+                              <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                                <div className="text-[11px] text-zinc-600 font-semibold truncate flex items-center gap-1 min-w-0">
+                                  <MapPin className="w-3 h-3 text-amber-600 shrink-0" />
+                                  <span className="truncate">{row.locality || 'Pune'}</span>
+                                </div>
+                                {formatPriceDisplay(row.price) === 'Price on Request' || row.hidePrice ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInstantEnquiry(row)}
+                                    className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#b9974f] hover:bg-[#a4823d] text-zinc-950 font-bold text-[11px] transition cursor-pointer shadow-2xs"
+                                  >
+                                    <Lock className="w-2.5 h-2.5 text-zinc-950" />
+                                    <span>Request Price</span>
+                                  </button>
+                                ) : (
+                                  <div className="shrink-0 font-black text-zinc-950 text-xs">
+                                    {formatPriceDisplay(row.price)}
                                   </div>
-                                );
-                              })()}
-                            </div>
-                          </div>
-
-                          {/* 2. Price & Status */}
-                          <div className="grid grid-cols-2 gap-2 bg-zinc-50/90 p-2.5 rounded-xl border border-zinc-100 text-xs">
-                            {/* Price */}
-                            <div>
-                              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider block">Price</span>
-                              {formatPriceDisplay(row.price) === 'Price on Request' || row.hidePrice ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleInstantEnquiry(row)}
-                                  className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#b9974f] hover:bg-[#a4823d] text-zinc-950 font-bold text-[11px] transition cursor-pointer"
-                                >
-                                  <Lock className="w-2.5 h-2.5 text-zinc-950" />
-                                  <span>Request Price</span>
-                                </button>
-                              ) : (
-                                <div className="font-black text-zinc-950 text-sm mt-0.5">{formatPriceDisplay(row.price)}</div>
-                              )}
-                            </div>
-
-                            {/* Status */}
-                            <div>
-                              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider block">Status</span>
-                              <div className="mt-0.5">
-                                <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                  {row.status}
-                                </span>
+                                )}
                               </div>
                             </div>
                           </div>
 
-                          {/* 3. Site Visit icon & Explore button */}
-                          <div className="flex items-center gap-2 pt-0.5">
+                          {/* 2. Typology & Site Visit Calendar */}
+                          <div className="flex items-center justify-between gap-2.5 bg-zinc-50/90 p-2.5 rounded-xl border border-zinc-100 text-xs">
+                            <div className="min-w-0 flex-1">
+                              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider block">Typology</span>
+                              <div className="mt-0.5">{renderTypologyBadgeBlock(row)}</div>
+                            </div>
                             <button
                               type="button"
                               onClick={() => {
@@ -4128,16 +4112,6 @@ export function HomepageSearchablePortal({
                             >
                               <Calendar className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
                             </button>
-
-                            <Link
-                              href={getPropertyUrl(row)}
-                              prefetch={true}
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-95 text-zinc-900 font-bold text-xs transition-all cursor-pointer"
-                              title="Explore property"
-                            >
-                              <span>Explore</span>
-                              <ArrowRight className="w-3.5 h-3.5 text-zinc-700" />
-                            </Link>
                           </div>
                         </div>
                       ))

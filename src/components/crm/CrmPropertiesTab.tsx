@@ -715,6 +715,8 @@ export function CrmPropertiesTab() {
         isOpen={isAddOpen} 
         onClose={() => setIsAddOpen(false)} 
         onAdd={handleAddProperty} 
+        availableLocations={locationsList}
+        availablePropertyTypes={propertyTypesList}
       />
       
       <ScraperModal
