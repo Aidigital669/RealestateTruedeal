@@ -29,8 +29,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   title: {
-    default: "Anv Reealty | Luxury Real Estate & Verified Properties in Pune",
-    template: "%s | ANV REEALTY"
+    default: "Real Estate | TrueDeal",
+    template: "%s | TrueDeal"
   },
   description: "Anv Reealty - Pune's premier luxury real estate advisory and verified buyer-seller marketplace for residential apartments, penthouses, and commercial spaces.",
   alternates: {
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     apple: "/Logoo.png",
   },
   openGraph: {
-    title: "Anv Reealty | Luxury Real Estate & Verified Properties in Pune",
+    title: "Real Estate | TrueDeal",
     description: "Pune's premier luxury real estate advisory and verified buyer-seller marketplace.",
     url: baseUrl,
     siteName: "ANV REEALTY",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Anv Reealty | Luxury Real Estate & Verified Properties in Pune",
+    title: "Real Estate | TrueDeal",
     description: "Pune's premier luxury real estate advisory and verified buyer-seller marketplace.",
     images: ["/Logoo.png"],
   },
