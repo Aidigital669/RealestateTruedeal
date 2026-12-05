@@ -1056,7 +1056,7 @@ export function PropertyDetailPageClient({
             {/* STICKY RIGHT COLUMN: SITE VISIT & INSTANT ENQUIRY / DESKTOP PRICE CARD */}
             <div className="lg:col-span-4 order-3 lg:order-2 flex flex-col">
               {/* SITE VISIT & ENQUIRY FORM */}
-              <div id="visit-booking-section" className="bg-zinc-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-zinc-800 scroll-mt-24 flex-1 flex flex-col lg:min-h-[460px]">
+              <div id="visit-booking-section" className="bg-[#32353A] text-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xl border border-[#454950] scroll-mt-24 flex-1 flex flex-col lg:min-h-[460px]">
                 <h3 className="text-lg sm:text-xl font-bold tracking-tight">Schedule Site Visit</h3>
 
                 {formSubmitted ? (
@@ -1099,48 +1099,48 @@ export function PropertyDetailPageClient({
                   <form onSubmit={handleSubmitEnquiry} className="mt-5 flex-1 flex flex-col justify-between gap-4 text-xs">
                     <div className="space-y-3.5">
                       <div>
-                        <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Full Name *</label>
+                        <label className="block text-[11px] text-zinc-300 font-semibold mb-1">Full Name *</label>
                         <input
                           type="text"
                           required
                           value={clientName}
                           onChange={(e) => setClientName(e.target.value)}
                           placeholder="e.g. Rahul Mehta"
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                          className="w-full bg-[#25282C] border border-[#454950] rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-400 focus:outline-none focus:border-amber-400"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Contact Phone *</label>
+                        <label className="block text-[11px] text-zinc-300 font-semibold mb-1">Contact Phone *</label>
                         <input
                           type="tel"
                           required
                           value={clientPhone}
                           onChange={(e) => setClientPhone(e.target.value)}
                           placeholder="+91 98200 00000"
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                          className="w-full bg-[#25282C] border border-[#454950] rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-400 focus:outline-none focus:border-amber-400"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Email Address</label>
+                        <label className="block text-[11px] text-zinc-300 font-semibold mb-1">Email Address</label>
                         <input
                           type="email"
                           value={clientEmail}
                           onChange={(e) => setClientEmail(e.target.value)}
                           placeholder="name@company.com"
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400"
+                          className="w-full bg-[#25282C] border border-[#454950] rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-400 focus:outline-none focus:border-amber-400"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] text-zinc-400 font-semibold mb-1">Preferred Timing Slot</label>
+                        <label className="block text-[11px] text-zinc-300 font-semibold mb-1">Preferred Timing Slot</label>
                         <input
                           type="text"
                           value={preferredSlot}
                           onChange={(e) => setPreferredSlot(e.target.value)}
                           placeholder="e.g. This Saturday (04:00 PM)"
-                          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400 text-xs"
+                          className="w-full bg-[#25282C] border border-[#454950] rounded-xl px-3.5 py-2.5 text-white placeholder:text-zinc-400 focus:outline-none focus:border-amber-400 text-xs"
                         />
                       </div>
                     </div>
@@ -1159,9 +1159,9 @@ export function PropertyDetailPageClient({
                       {property.hideDirectContact === false && (
                         <div className="space-y-4 pt-2 animate-in fade-in duration-200">
                           <div className="relative flex items-center justify-center py-0.5">
-                            <div className="border-t border-zinc-800 w-full" />
-                            <span className="bg-zinc-950 px-2.5 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">or connect via</span>
-                            <div className="border-t border-zinc-800 w-full" />
+                            <div className="border-t border-[#454950] w-full" />
+                            <span className="bg-[#32353A] px-2.5 text-[10px] uppercase font-bold text-zinc-300 tracking-wider">or connect via</span>
+                            <div className="border-t border-[#454950] w-full" />
                           </div>
 
                           <a
@@ -1182,7 +1182,7 @@ export function PropertyDetailPageClient({
                           </a>
 
                           {/* Direct Advisor Desk */}
-                          <div className="pt-4 border-t border-zinc-800 flex items-center justify-between">
+                          <div className="pt-4 border-t border-[#454950] flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                               <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">
                                 JD
@@ -1207,7 +1207,7 @@ export function PropertyDetailPageClient({
                               </a>
                               <a
                                 href="tel:+919373020701"
-                                className="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-zinc-800 transition"
+                                className="p-2.5 rounded-xl bg-[#25282C] hover:bg-[#3D4148] text-amber-400 border border-[#454950] transition"
                                 title="Direct Phone Desk (+91 93730 20701)"
                               >
                                 <Phone className="w-4 h-4" />
