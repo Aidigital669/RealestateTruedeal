@@ -13,6 +13,7 @@ import {
   fetchEightFieldGroupByFacets
 } from "@/lib/sql-8field-search";
 import { parseAreaToSqft } from "@/lib/excel-import-engine";
+import { cleanPropertyLocationText, resolveCityAndState } from "@/lib/location-city";
 
 export const dynamic = "force-dynamic";
 
@@ -154,8 +155,18 @@ export async function GET(req: NextRequest) {
         developer: p.developer && !/anv\b/i.test(p.developer) ? p.developer : "",
         buildingName: d.BuildingName || "",
         locality: p.locality,
-        city: p.city_name || d.CityName || p.loc_city || "Pune",
-        location: p.location || `${p.locality}, Pune, Maharashtra`,
+        city: resolveCityAndState({
+          city: p.city_name || d.CityName || p.loc_city,
+          state: d.StateName,
+          locality: p.locality,
+          address: p.location,
+          title: p.name
+        }).city,
+        location: cleanPropertyLocationText(p.location, {
+          city: p.city_name || d.CityName || p.loc_city,
+          locality: p.locality,
+          title: p.name
+        }),
         price: isPriceHidden ? "Price on Request" : formattedPrice,
         priceRaw: numPrice,
         priceSuffix: isPriceHidden ? "On Request" : priceSuffix,

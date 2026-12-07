@@ -9,6 +9,7 @@ import { processImageListAsync, saveImageIfBase64Async } from "@/lib/image-stora
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
 import { applyExtendedSqlColumns, buildExtendedDossierPatch, normalizeHiddenFieldsList } from "@/lib/property-fields-sync";
 import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
+import { resolveCityAndState } from "@/lib/location-city";
 
 async function fetchHydratedAdminProperty(id: string) {
   const updatedFull = await queryOne(`
@@ -178,13 +179,20 @@ export async function PATCH(
         [locFirst, trimmedAddress]
       );
       if (!matchedLoc && locFirst) {
+        const geo = resolveCityAndState({
+          city: body.city || body.CityName,
+          state: body.state || body.StateName,
+          locality: locFirst,
+          address: trimmedAddress,
+          title: body.title || body.name
+        });
         const newLocSlug = locFirst.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
         matchedLoc = await queryOne(
           `INSERT INTO "Location" (name, slug, city, state, country, description, "createdAt", "updatedAt")
-           VALUES ($1, $2, 'Pune', 'Maharashtra', 'India', $3, NOW(), NOW())
+           VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
            ON CONFLICT DO NOTHING
            RETURNING id;`,
-          [locFirst, newLocSlug || `loc-${Date.now()}`, `Exclusive corridor in ${locFirst}, Pune.`]
+          [locFirst, newLocSlug || `loc-${Date.now()}`, geo.city, geo.state, geo.country, `Exclusive corridor in ${locFirst}, ${geo.city}.`]
         );
         if (!matchedLoc) {
           matchedLoc = await queryOne(

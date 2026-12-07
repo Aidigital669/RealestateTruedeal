@@ -9,6 +9,7 @@ import { processImageListAsync } from "@/lib/image-storage";
 import { parseIndianPriceToNumber, formatIndianPrice, resolvePropertyPrice } from "@/lib/price-utils";
 import { applyExtendedSqlColumns, buildExtendedDossierPatch, normalizeHiddenFieldsList } from "@/lib/property-fields-sync";
 import { getDynamicPropertySchema, applyDynamicExtraColumns } from "@/lib/dynamic-property-schema";
+import { resolveCityAndState, cleanPropertyLocationText } from "@/lib/location-city";
 
 export const dynamic = 'force-dynamic';
 
@@ -160,6 +161,13 @@ export async function POST(req: NextRequest) {
     let locationId = 11; // default fallback (Koregaon Park / Baner)
     const rawLoc = (location || (body.locality ? String(body.locality).trim() : "") || "Baner, Pune").trim();
     const locFirst = (body.locality ? String(body.locality).trim() : "") || rawLoc.split(/[,–-]/)[0].trim();
+    const geo = resolveCityAndState({
+      city: body.city || body.CityName,
+      state: body.state || body.StateName,
+      locality: locFirst,
+      address: rawLoc,
+      title: trimmedTitle
+    });
 
     let matchedLoc = await queryOne(
       `SELECT id FROM "Location" WHERE LOWER(name) = LOWER($1) OR LOWER(name) = LOWER($2) LIMIT 1;`,
@@ -170,12 +178,13 @@ export async function POST(req: NextRequest) {
       locationId = matchedLoc.id;
     } else if (locFirst.length >= 3) {
       // Create new Location record so it immediately becomes a filter option
-      const newLocSlug = locFirst.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-pune";
+      const citySlug = geo.city.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "loc";
+      const newLocSlug = `${locFirst.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${citySlug}`;
       const createdLoc = await queryOne(
         `INSERT INTO "Location" (name, slug, city, state, country, description, "createdAt", "updatedAt")
-         VALUES ($1, $2, 'Pune', 'Maharashtra', 'India', $3, NOW(), NOW())
+         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
          RETURNING id;`,
-        [locFirst, newLocSlug, `Exclusive luxury & commercial corridor in ${locFirst}, Pune.`]
+        [locFirst, newLocSlug, geo.city, geo.state, geo.country, `Exclusive luxury & commercial corridor in ${locFirst}, ${geo.city}.`]
       );
       if (createdLoc) locationId = createdLoc.id;
     }
@@ -316,7 +325,7 @@ export async function POST(req: NextRequest) {
       status || "Ready to Move",
       publishStatus || "Published",
       finalDescription,
-      location || `${locFirst}, Pune, Maharashtra`,
+      cleanPropertyLocationText(location, { city: geo.city, locality: locFirst, title: trimmedTitle }),
       numPrice,
       finalListingType === 'Rent' ? numPrice : null,
       finalListingType === 'Rent' ? numPrice : null,

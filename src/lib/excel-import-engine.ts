@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import crypto from 'crypto';
 import { query, queryOne, pool } from '@/lib/db';
 import { parseIndianPriceToNumber } from '@/lib/price-utils';
+import { resolveCityAndState } from '@/lib/location-city';
 
 export { parseIndianPriceToNumber };
 
@@ -214,6 +215,13 @@ export function buildPropertyTitle(row: Record<string, any>, category: string): 
  * Builds formatted full address from all 8 geographic fields
  */
 export function buildFullAddress(row: Record<string, any>): string {
+  const geo = resolveCityAndState({
+    city: row['CityName'],
+    state: row['StateName'],
+    locality: row['LocationName'],
+    address: row['AddressName'],
+    title: row['Title']
+  });
   const parts = [
     row['FlatNo'] ? `Unit ${row['FlatNo']}` : '',
     row['BuildingName'],
@@ -222,8 +230,8 @@ export function buildFullAddress(row: Record<string, any>): string {
     row['Landmark'] ? `Near ${row['Landmark']}` : '',
     row['AddressName'],
     row['LocationName'],
-    row['CityName'],
-    row['StateName'] || 'Maharashtra'
+    row['CityName'] || geo.city,
+    row['StateName'] || (geo.isPune ? 'Maharashtra' : geo.state)
   ].filter((p) => p && String(p).trim().length > 0);
 
   // Remove adjacent duplicate parts

@@ -5,6 +5,7 @@ import { parseDossierData } from "@/lib/dossier-parser";
 import { parseAndNormalizeVideoUrl } from "@/lib/video-utils";
 import { clearPropertyCache } from "@/lib/property-data";
 import { extract48Fields } from "@/lib/excel-48-extractor";
+import { resolveCityAndState, detectNonPuneGeo } from "@/lib/location-city";
 
 const CATEGORY_IMAGE_POOLS: Record<string, string[]> = {
   'Hospital': [
@@ -191,9 +192,10 @@ function isCustomerOrAgent(val: string, custFull: string): boolean {
 function formatCleanTitleWithLocation(title: string, location: string): string {
   let clean = title.replace(/[\u2018\u2019\u201c\u201d"'`]/g, '').replace(/\s+/g, ' ').trim();
   const locPure = location.replace(', Pune', '').replace(', Maharashtra', '').trim();
+  const isNonPune = Boolean(detectNonPuneGeo(clean, locPure));
   if (locPure && !clean.toLowerCase().includes(locPure.toLowerCase())) {
-    clean += ` in ${location}`;
-  } else if (!clean.toLowerCase().includes('pune')) {
+    clean += ` in ${isNonPune ? locPure : location}`;
+  } else if (!isNonPune && !clean.toLowerCase().includes('pune')) {
     clean += ', Pune';
   }
   return clean;
@@ -349,12 +351,14 @@ export async function POST(req: NextRequest) {
       let lCount = 1;
       const seenLocSlugs = new Set<string>();
       for (const locName of neededLocs) {
+        const geo = resolveCityAndState({ locality: locName });
         const baseSlug = locName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "location";
-        const slug = `${baseSlug}-pune-${Date.now().toString(36)}-${lCount++}`;
+        const citySlug = geo.city.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "loc";
+        const slug = `${baseSlug}-${citySlug}-${Date.now().toString(36)}-${lCount++}`;
         if (seenLocSlugs.has(slug)) continue;
         seenLocSlugs.add(slug);
-        locClauses.push(`($${pIdx++}, $${pIdx++}, 'Pune', 'Maharashtra', 'India', $${pIdx++}, NOW(), NOW())`);
-        locParams.push(locName, slug, `Exclusive luxury & commercial corridor in ${locName}, Pune.`);
+        locClauses.push(`($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, NOW(), NOW())`);
+        locParams.push(locName, slug, geo.city, geo.state, geo.country, `Exclusive luxury & commercial corridor in ${locName}, ${geo.city}.`);
       }
       if (locClauses.length > 0) {
         try {

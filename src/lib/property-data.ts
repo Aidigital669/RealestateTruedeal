@@ -8,6 +8,7 @@ import { saveImageIfBase64 } from '@/lib/image-storage';
 import { resolvePropertyPrice } from '@/lib/price-utils';
 import { parseAreaToSqft } from '@/lib/excel-import-engine';
 import { MANAGED_PROPERTY_COLUMNS, normalizeHiddenFieldsList } from '@/lib/property-fields-sync';
+import { cleanPropertyLocationText, resolveCityAndState } from '@/lib/location-city';
 
 export type { PropertyItem };
 export { ALL_FALLBACK_PROPERTIES };
@@ -158,7 +159,14 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     (dossier.LocationName && String(dossier.LocationName).trim()) ||
     p.locality ||
     '';
-  const displayName = isNameHidden ? `Confidential ${bhkStr} in ${resolvedLocality || 'Pune'}` : p.name;
+  const resolvedGeo = resolveCityAndState({
+    city: dossier.CityName || p.loc_city,
+    state: dossier.StateName,
+    locality: resolvedLocality,
+    address: p.location,
+    title: p.name
+  });
+  const displayName = isNameHidden ? `Confidential ${bhkStr} in ${resolvedLocality || resolvedGeo.city}` : p.name;
   const displayPrice = isPriceHidden ? 'Price on Request' : formattedPrice;
   const finalSlug = p.slug || getPropertySlug({ id: p.id, name: p.name, locality: resolvedLocality });
 
@@ -172,7 +180,12 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     Number(p.saleableArea) ||
     parseAreaToSqft(dossier.SuperAreaName) ||
     0;
-  const resolvedCity = String(dossier.CityName || p.loc_city || 'Pune').trim();
+  const resolvedCity = resolvedGeo.city;
+  const resolvedLocationText = cleanPropertyLocationText(p.location, {
+    city: resolvedCity,
+    locality: resolvedLocality,
+    title: p.name
+  });
   const resolvedTxClass = String(p.transactionClassification || dossier.TransactionName || '').trim() || null;
 
   const isPreleasedAsset = Boolean(
@@ -198,7 +211,7 @@ function mapDbPropertyRow(p: any, purposes: BusinessPurpose[], includeFullDossie
     developer: p.developer && !/anv\b/i.test(p.developer) ? p.developer : '',
     locality: resolvedLocality,
     city: resolvedCity,
-    location: p.location || `${resolvedLocality}, Pune, Maharashtra`,
+    location: resolvedLocationText,
     price: displayPrice,
     priceRaw: numPrice,
     priceSuffix: isPriceHidden ? 'On Request' : isRent ? '/ month' : 'All Inclusive',
