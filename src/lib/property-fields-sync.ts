@@ -54,9 +54,9 @@ export interface ExtendedPropertyFields {
   // CRM / Owner & Advisor Attribution
   branchName: string;
   sourceName: string;
-  customerName: string;
-  customerMobile: string;
-  customerEmail: string;
+  ownerName: string;
+  ownerMobile: string;
+  ownerEmail: string;
   employeeName: string;
   employeeMobile: string;
   employeeEmail: string;
@@ -109,9 +109,9 @@ export const EMPTY_EXTENDED_FIELDS: ExtendedPropertyFields = {
 
   branchName: '',
   sourceName: '',
-  customerName: '',
-  customerMobile: '',
-  customerEmail: '',
+  ownerName: '',
+  ownerMobile: '',
+  ownerEmail: '',
   employeeName: '',
   employeeMobile: '',
   employeeEmail: ''
@@ -267,9 +267,9 @@ export function extractExtendedFields(property: any): ExtendedPropertyFields {
 
     branchName: pickStr(property.branchName, d.BranchName, lineMap['branch name']),
     sourceName: pickStr(property.sourceName, d.SourceName, lineMap['source']),
-    customerName: pickStr(property.customerName, d.CustomerFullName),
-    customerMobile: pickStr(property.customerMobile, d.CustomerMobile),
-    customerEmail: pickStr(property.customerEmail, d.CustomerEmail),
+    ownerName: pickStr(property.ownerName, property.customerName, d.OwnerName, d.CustomerFullName),
+    ownerMobile: pickStr(property.ownerMobile, property.customerMobile, d.OwnerMobile, d.CustomerMobile),
+    ownerEmail: pickStr(property.ownerEmail, property.customerEmail, d.OwnerEmail, d.CustomerEmail),
     employeeName: pickStr(property.employeeName, d.EmployeeName),
     employeeMobile: pickStr(property.employeeMobile, d.EmployeeMobile),
     employeeEmail: pickStr(property.employeeEmail, d.EmployeeEmail)
@@ -351,9 +351,9 @@ export function buildExtendedDossierPatch(body: Record<string, any>): Record<str
 
   setIfDefined('BranchName', 'branchName', 'BranchName');
   setIfDefined('SourceName', 'sourceName', 'SourceName');
-  setIfDefined('CustomerFullName', 'customerName', 'CustomerFullName');
-  setIfDefined('CustomerMobile', 'customerMobile', 'CustomerMobile');
-  setIfDefined('CustomerEmail', 'customerEmail', 'CustomerEmail');
+  setIfDefined('CustomerFullName', 'ownerName', 'customerName', 'CustomerFullName');
+  setIfDefined('CustomerMobile', 'ownerMobile', 'customerMobile', 'CustomerMobile');
+  setIfDefined('CustomerEmail', 'ownerEmail', 'customerEmail', 'CustomerEmail');
   setIfDefined('EmployeeName', 'employeeName', 'EmployeeName');
   setIfDefined('EmployeeMobile', 'employeeMobile', 'EmployeeMobile');
   setIfDefined('EmployeeEmail', 'employeeEmail', 'EmployeeEmail');
@@ -436,9 +436,9 @@ export function applyExtendedSqlColumns(
   setText('"searchKeywords"', 'searchKeywords', 'SearchKeyword');
   setText('"branchName"', 'branchName', 'BranchName');
   setText('"sourceName"', 'sourceName', 'SourceName');
-  setText('"customerName"', 'customerName', 'CustomerFullName');
-  setText('"customerMobile"', 'customerMobile', 'CustomerMobile');
-  setText('"customerEmail"', 'customerEmail', 'CustomerEmail');
+  setText('"ownerName"', 'ownerName', 'customerName', 'CustomerFullName');
+  setText('"ownerMobile"', 'ownerMobile', 'customerMobile', 'CustomerMobile');
+  setText('"ownerEmail"', 'ownerEmail', 'customerEmail', 'CustomerEmail');
   setText('"employeeName"', 'employeeName', 'EmployeeName');
   setText('"employeeMobile"', 'employeeMobile', 'EmployeeMobile');
   setText('"employeeEmail"', 'employeeEmail', 'EmployeeEmail');
@@ -532,9 +532,9 @@ export const MANAGED_PROPERTY_COLUMNS: ReadonlySet<string> = new Set([
   'searchKeywords',
   'branchName',
   'sourceName',
-  'customerName',
-  'customerMobile',
-  'customerEmail',
+  'ownerName',
+  'ownerMobile',
+  'ownerEmail',
   'employeeName',
   'employeeMobile',
   'employeeEmail',

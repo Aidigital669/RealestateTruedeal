@@ -215,10 +215,10 @@ export const EXCEL_48_COLUMNS: Excel48ColumnDef[] = [
     aliases: ['depositeprice', 'depositprice', 'deposit', 'securitydeposit']
   },
 
-  // 25-27: Customer / Owner Contact
+  // 25-27: Owner Contact
   {
     key: 'CustomerFullName',
-    label: 'Customer / Owner Name',
+    label: 'Owner Name',
     shortLabel: 'Owner Name',
     group: 'Contacts',
     type: 'text',
@@ -226,7 +226,7 @@ export const EXCEL_48_COLUMNS: Excel48ColumnDef[] = [
   },
   {
     key: 'CustomerMobile',
-    label: 'Customer Mobile',
+    label: 'Owner Mobile',
     shortLabel: 'Owner Mobile',
     group: 'Contacts',
     type: 'phone',
@@ -234,7 +234,7 @@ export const EXCEL_48_COLUMNS: Excel48ColumnDef[] = [
   },
   {
     key: 'CustomerEmail',
-    label: 'Customer Email',
+    label: 'Owner Email',
     shortLabel: 'Owner Email',
     group: 'Contacts',
     type: 'email',

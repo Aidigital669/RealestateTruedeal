@@ -169,9 +169,9 @@ model Property {
   searchKeywords            String?
   branchName                String?
   sourceName                String?
-  customerName              String?
-  customerMobile            String?
-  customerEmail             String?
+  ownerName                 String?
+  ownerMobile               String?
+  ownerEmail                String?
   employeeName              String?
   employeeMobile            String?
   employeeEmail             String?

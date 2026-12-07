@@ -74,9 +74,9 @@ export interface PropertyItem {
   searchKeywords?: string | null;
   branchName?: string | null;
   sourceName?: string | null;
-  customerName?: string | null;
-  customerMobile?: string | null;
-  customerEmail?: string | null;
+  ownerName?: string | null;
+  ownerMobile?: string | null;
+  ownerEmail?: string | null;
   employeeName?: string | null;
   employeeMobile?: string | null;
   employeeEmail?: string | null;

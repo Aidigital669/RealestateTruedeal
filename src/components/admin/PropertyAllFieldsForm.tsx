@@ -111,9 +111,9 @@ const SECTION_GROUPS: SectionGroup[] = [
       { key: 'uniqueFeature', label: 'Unique Feature', placeholder: 'e.g. Main Road Frontage, 14ft Ceiling Height', colSpan: 'full' },
       { key: 'branchName', label: 'Branch Name', placeholder: 'e.g. Pune Main / Camp Desk' },
       { key: 'sourceName', label: 'Source', placeholder: 'e.g. Direct Mandate / Developer' },
-      { key: 'customerName', label: 'Owner / Customer Name', placeholder: 'Confidential owner contact name' },
-      { key: 'customerMobile', label: 'Owner / Customer Mobile', placeholder: '+91 ...' },
-      { key: 'customerEmail', label: 'Owner / Customer Email', placeholder: 'owner@example.com' },
+      { key: 'ownerName', label: 'Owner Name', placeholder: 'Confidential owner contact name' },
+      { key: 'ownerMobile', label: 'Owner Mobile', placeholder: '+91 ...' },
+      { key: 'ownerEmail', label: 'Owner Email', placeholder: 'owner@example.com' },
       { key: 'employeeName', label: 'Assigned Sales Rep Name', placeholder: 'RM / Advisor name' },
       { key: 'employeeMobile', label: 'Assigned Sales Rep Mobile', placeholder: '+91 ...' },
       { key: 'employeeEmail', label: 'Assigned Sales Rep Email', placeholder: 'advisor@anvrealty.com' }
