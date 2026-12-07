@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Building2
 } from 'lucide-react';
+import { trackEvent } from '@/lib/gtag';
 
 export interface BuyerDemandContext {
   id?: string;
@@ -155,6 +156,16 @@ export function SellerLeadCaptureModal({
         message: data.message,
         buyerRef: data.buyerRef || buyerRef || buyerDemand?.referenceCode,
         propertySlug: data.propertySlug
+      });
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: 'Seller Lead Capture',
+        params: {
+          locality: location.trim() || 'Pune',
+          configuration: bhk.trim() || 'Commercial / Residential',
+          is_buyer_match: Boolean(data.isMatch)
+        }
       });
 
       if (onSuccessToast) {

@@ -1,6 +1,8 @@
 'use client';
 
+import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { GoogleTagTracker } from '@/components/analytics/GoogleTagTracker';
 
 const FloatingCompareBar = dynamic(
   () => import('@/components/public/FloatingCompareBar').then((m) => m.FloatingCompareBar),
@@ -20,6 +22,9 @@ const FeaturedAdsBar = dynamic(
 export function ClientLayoutWidgets() {
   return (
     <>
+      <Suspense fallback={null}>
+        <GoogleTagTracker />
+      </Suspense>
       <FloatingCompareBar />
       <TimedEnquiryModal />
       <FeaturedAdsBar />

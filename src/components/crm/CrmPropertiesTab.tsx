@@ -21,6 +21,7 @@ import {
   Pencil
 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { AddPropertyModal, EditPropertyModal } from '@/components/admin/Modals';
 import { ScraperModal } from '@/components/crm/ScraperModal';
 import { PropertyExcelUploadModal } from '@/components/crm/PropertyExcelUploadModal';
@@ -816,7 +817,13 @@ export function CrmPropertiesTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((prop, idx) => (
             <div key={prop.id || idx} className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xs hover:shadow-md transition group">
-              <div className="relative h-48 w-full bg-zinc-100 overflow-hidden">
+              <Link
+                href={`/admin/properties/${prop.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="relative block h-48 w-full bg-zinc-100 overflow-hidden cursor-pointer"
+                title="Open complete end-to-end details in new tab"
+              >
                 {prop.image && !failedCardImages[prop.id || idx] ? (
                   <Image
                     src={prop.image}
@@ -853,10 +860,17 @@ export function CrmPropertiesTab() {
                     {prop.status}
                   </div>
                 )}
-              </div>
+              </Link>
               <div className="p-4 space-y-3">
                 <div>
-                  <h3 className="font-bold text-sm text-zinc-900 line-clamp-1">{prop.name}</h3>
+                  <Link
+                    href={`/admin/properties/${prop.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-sm text-zinc-900 hover:text-amber-700 hover:underline line-clamp-1 block transition"
+                  >
+                    {prop.name}
+                  </Link>
                   <div className="flex items-center gap-1 text-[11px] text-zinc-500 mt-1">
                     <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
                     <span className="truncate">{prop.location}</span>
@@ -891,10 +905,15 @@ export function CrmPropertiesTab() {
                     }`}>
                       {prop.publishStatus === 'Published' ? 'Active on Website' : 'Draft'}
                     </span>
-                    <button className="text-[11px] font-bold text-zinc-600 hover:text-zinc-900 flex items-center gap-1 group/btn cursor-pointer">
+                    <Link
+                      href={`/admin/properties/${prop.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-zinc-600 hover:text-zinc-900 flex items-center gap-1 group/btn cursor-pointer"
+                    >
                       View Specs
                       <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
-                    </button>
+                    </Link>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                     <button

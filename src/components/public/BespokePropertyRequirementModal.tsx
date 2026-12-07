@@ -22,6 +22,7 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { getClientSession } from '@/lib/user-auth';
+import { trackEvent } from '@/lib/gtag';
 
 interface BespokePropertyRequirementModalProps {
   isOpen: boolean;
@@ -140,6 +141,17 @@ export function BespokePropertyRequirementModal({
 
       setSubmitted(true);
       setConfirmationData(data);
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: 'Bespoke Property Requirement',
+        params: {
+          locality: locality || 'Pune',
+          configuration: bhk || 'Unspecified',
+          budget: budget || 'Unspecified',
+          purpose: purpose || 'Unspecified'
+        }
+      });
       onSuccess?.('Thank you! Your property requirement has been recorded and forwarded to our senior advisory desk.');
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred. Please try again.');

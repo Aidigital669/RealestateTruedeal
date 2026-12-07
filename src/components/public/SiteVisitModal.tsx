@@ -16,6 +16,7 @@ import {
   Users
 } from 'lucide-react';
 import { getClientSession } from '@/lib/user-auth';
+import { trackEvent } from '@/lib/gtag';
 
 export interface SiteVisitModalProps {
   isOpen: boolean;
@@ -199,6 +200,16 @@ export function SiteVisitModal({
       }
 
       setSubmitted(true);
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: `Site Visit Modal: ${propName}`,
+        params: {
+          property_id: property?.id ? String(property.id) : undefined,
+          property_name: propName,
+          locality
+        }
+      });
       const toastSuccessMsg = 'Your site visit request is successfully confirmed!';
       onSuccess?.(toastSuccessMsg);
     } catch (err: any) {

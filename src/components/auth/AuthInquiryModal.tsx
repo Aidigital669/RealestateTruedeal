@@ -24,6 +24,7 @@ import {
   getClientSession,
   setClientSession
 } from '@/lib/user-auth';
+import { trackEvent } from '@/lib/gtag';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -161,6 +162,11 @@ export function AuthInquiryModal({
 
       setClientSession(user);
       setLoading(false);
+      trackEvent({
+        action: 'login',
+        category: 'auth',
+        label: `User Login (${user.role || 'buyer'})`
+      });
       onAuthenticated?.(user);
       onSuccess?.(`Welcome back, ${user.name}!`);
       onClose();
@@ -223,6 +229,11 @@ export function AuthInquiryModal({
 
       setClientSession(user);
       setLoading(false);
+      trackEvent({
+        action: 'sign_up',
+        category: 'auth',
+        label: 'Portal Modal Registration'
+      });
       onAuthenticated?.(user);
       onSuccess?.(`Account created successfully! Welcome, ${user.name}.`);
       onClose();

@@ -15,6 +15,7 @@ import {
   Clock
 } from 'lucide-react';
 import { getClientSession } from '@/lib/user-auth';
+import { trackEvent } from '@/lib/gtag';
 
 interface InstantEnquiryModalProps {
   isOpen: boolean;
@@ -171,6 +172,16 @@ export function InstantEnquiryModal({
 
       setSubmitted(true);
       setConfirmationData(data);
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: property?.name ? `Instant Enquiry: ${property.name}` : 'Website Consultation Request',
+        params: {
+          property_id: property?.id ? String(property.id) : undefined,
+          property_name: property?.name || 'Exclusive Luxury Portfolio',
+          budget: budget || 'Unspecified'
+        }
+      });
       onSuccess?.(data.message || 'Enquiry dispatched successfully!');
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred. Please try again.');

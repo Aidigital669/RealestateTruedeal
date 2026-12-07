@@ -28,6 +28,7 @@ import {
   FileText
 } from 'lucide-react';
 import { usePropertyComparison } from '@/context/PropertyComparisonContext';
+import { trackEvent } from '@/lib/gtag';
 import { formatColumnLabel } from '@/lib/property-fields-sync';
 import { useSavedProperties } from '@/context/SavedPropertiesContext';
 import { PropertyItem, ALL_FALLBACK_PROPERTIES } from '@/lib/property-types';
@@ -290,6 +291,16 @@ export function PropertyDetailPageClient({
         throw new Error(data.error || 'Failed to submit site visit request');
       }
       setFormSubmitted(true);
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: `Schedule Site Visit: ${property?.name || 'Property Detail'}`,
+        params: {
+          property_id: String(property?.id || slugOrId || ''),
+          property_name: property?.name || 'Curated Residence',
+          locality: property?.locality || property?.location || 'Pune'
+        }
+      });
       showToast(data.message || 'Your site visit request is successfully confirmed!');
     } catch (err) {
       console.error(err);

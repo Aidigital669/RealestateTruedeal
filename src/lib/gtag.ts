@@ -3,16 +3,26 @@
 export const GA_MEASUREMENT_ID =
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-VXHM9WXKHR';
 
+function callGtag(...args: any[]) {
+  if (typeof window === 'undefined') return;
+  const w = window as any;
+  if (typeof w.gtag === 'function') {
+    w.gtag(...args);
+    return;
+  }
+  // Queue into dataLayer even if gtag.js is still downloading
+  w.dataLayer = w.dataLayer || [];
+  w.dataLayer.push(arguments);
+}
+
 // Log page views (for SPA client-side transitions)
 export const pageview = (url: string) => {
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('config', GA_MEASUREMENT_ID, {
-      page_path: url,
-    });
-  }
+  callGtag('config', GA_MEASUREMENT_ID, {
+    page_path: url,
+  });
 };
 
-// Log custom GA4 events (e.g. lead form, phone call, enquiry, download)
+// Log custom GA4 events (e.g. lead form, phone call, enquiry, button click)
 export const trackEvent = ({
   action,
   category,
@@ -26,13 +36,10 @@ export const trackEvent = ({
   value?: number;
   params?: Record<string, any>;
 }) => {
-  if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-    (window as any).gtag('event', action, {
-      event_category: category,
-      event_label: label,
-      value: value,
-      ...params,
-    });
-  }
+  callGtag('event', action, {
+    ...(category ? { event_category: category } : {}),
+    ...(label ? { event_label: label } : {}),
+    ...(value !== undefined ? { value } : {}),
+    ...params,
+  });
 };
-

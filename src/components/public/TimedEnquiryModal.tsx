@@ -17,6 +17,7 @@ import {
   Clock
 } from 'lucide-react';
 import { getClientSession } from '@/lib/user-auth';
+import { trackEvent } from '@/lib/gtag';
 
 function WhatsAppIcon({ className = 'w-4 h-4 fill-current' }: { className?: string }) {
   return (
@@ -264,6 +265,15 @@ export function TimedEnquiryModal() {
       }
 
       setSubmitted(true);
+      trackEvent({
+        action: 'generate_lead',
+        category: 'lead_form',
+        label: activeTab === 'enquiry' ? 'Timed Popup Enquiry' : 'Timed Popup Site Visit',
+        params: {
+          interest_type: interestType,
+          budget: budget || 'Unspecified'
+        }
+      });
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('anv_timed_enquiry_dismissed', 'true');
       }

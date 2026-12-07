@@ -1220,7 +1220,15 @@ export default function AdminPage() {
                           <td className="px-5 py-3.5 font-semibold text-zinc-900">
                             <div className="flex flex-col gap-1 items-start">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span>{p.realName || p.name || p.title}</span>
+                                <Link
+                                  href={`/admin/properties/${p.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="hover:text-amber-700 hover:underline transition"
+                                  title="Open complete end-to-end details in new tab"
+                                >
+                                  {p.realName || p.name || p.title}
+                                </Link>
                                 {p.isSafe && (
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
                                     <ShieldCheck className="w-3 h-3 text-emerald-600" />
@@ -1384,7 +1392,13 @@ export default function AdminPage() {
                             >
                               Delete
                             </button>
-                            <Link href="/" target="_blank" className="text-zinc-400 hover:text-zinc-600">
+                            <Link
+                              href={`/admin/properties/${p.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-zinc-600 hover:text-zinc-950 font-semibold text-xs hover:underline"
+                              title="Open complete end-to-end details in new tab"
+                            >
                               View ↗
                             </Link>
                           </td>
