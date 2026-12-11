@@ -896,6 +896,23 @@ export function CrmPropertiesTab() {
                   </div>
                 </div>
 
+                {(prop.employeeName || prop.dossier?.EmployeeName || prop.employeeMobile || prop.dossier?.EmployeeMobile || prop.employeeEmail || prop.dossier?.EmployeeEmail) && (
+                  <div className="px-2.5 py-2 bg-sky-50/70 rounded-lg border border-sky-100 text-[11px] space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Assigned Advisor</span>
+                      <span className="font-bold text-zinc-900 truncate">
+                        {prop.employeeName || prop.dossier?.EmployeeName || '—'}
+                      </span>
+                    </div>
+                    {(prop.employeeMobile || prop.dossier?.EmployeeMobile || prop.employeeEmail || prop.dossier?.EmployeeEmail) && (
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-600">
+                        <span className="truncate">{prop.employeeMobile || prop.dossier?.EmployeeMobile || ''}</span>
+                        <span className="truncate">{prop.employeeEmail || prop.dossier?.EmployeeEmail || ''}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-zinc-100 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className={`text-[10px] font-medium px-2 py-1 rounded-md border ${

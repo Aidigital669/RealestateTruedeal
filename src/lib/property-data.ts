@@ -393,6 +393,9 @@ export function toHomepageSummary(p: PropertyItem): PropertyItem {
     isPreleased: p.isPreleased || undefined,
     listingType: p.listingType,
     searchKeywords: p.searchKeywords || undefined,
+    employeeName: p.employeeName || d.EmployeeName || undefined,
+    employeeMobile: p.employeeMobile || d.EmployeeMobile || undefined,
+    employeeEmail: p.employeeEmail || d.EmployeeEmail || undefined,
     businessPurposes: p.businessPurposes && p.businessPurposes.length > 0 ? p.businessPurposes : undefined,
     dossier: Object.keys(compactDossier).length > 0 ? compactDossier : undefined
   };
