@@ -86,6 +86,9 @@ function hydrateSqlRow(r: any, purposes: any[]) {
     listingType: r.listing_type || (isRent ? "Rent" : "Sale"),
     businessPurposes: purposes || [],
     isCommercial: detected !== "residential" && detected !== "land_plot",
+    employeeName: r.employeeName || mergedDossier.EmployeeName || null,
+    employeeMobile: r.employeeMobile || mergedDossier.EmployeeMobile || null,
+    employeeEmail: r.employeeEmail || mergedDossier.EmployeeEmail || null,
     dossier: mergedDossier
   };
 }

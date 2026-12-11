@@ -504,6 +504,7 @@ export async function executeEightFieldSqlRows(
       ${SQL_CARPET_EXPR} AS carpet_num,
       ${SQL_CITY_EXPR} AS city_name,
       p."transactionClassification",
+      p."employeeName", p."employeeMobile", p."employeeEmail",
       p.bedrooms AS bhk_num, p.configuration, p."videoUrl", p.status, p."isFeatured" AS featured,
       p."listingType" AS listing_type,
       COALESCE(proj.developer, '') AS developer,
