@@ -14,6 +14,7 @@ import { CrmPipelineStages } from '@/components/crm/CrmPipelineStages';
 import { CrmLeadDossier } from '@/components/crm/CrmLeadDossier';
 import { CrmTelephonyBanner } from '@/components/crm/CrmTelephonyBanner';
 import { CrmPropertiesTab } from '@/components/crm/CrmPropertiesTab';
+import { CrmWhatsAppTab } from '@/components/crm/CrmWhatsAppTab';
 import { CrmAddLeadModal } from '@/components/crm/CrmAddLeadModal';
 import { CrmBuyerUploadModal } from '@/components/crm/CrmBuyerUploadModal';
 import { CRM_LEADS_DATA, CrmLead, isBuyerLead } from '@/lib/crm-data';
@@ -331,6 +332,11 @@ export default function CrmPage() {
           {sidebarTab === 'calls' && (
             <CrmCallsTab />
           )}
+
+          {/* Tab: WhatsApp CRM (WF-13) */}
+          {sidebarTab === 'whatsapp_crm' && (
+            <CrmWhatsAppTab />
+          )}
           
           {/* Tab: Properties */}
           {sidebarTab === 'properties' && (
@@ -354,6 +360,7 @@ export default function CrmPage() {
             sidebarTab !== 'customers' &&
             sidebarTab !== 'site_visits' &&
             sidebarTab !== 'calls' &&
+            sidebarTab !== 'whatsapp_crm' &&
             sidebarTab !== 'properties' &&
             sidebarTab !== 'dashboard' && (
               <div className="bg-white border border-zinc-200 rounded-2xl p-8 text-center space-y-3">

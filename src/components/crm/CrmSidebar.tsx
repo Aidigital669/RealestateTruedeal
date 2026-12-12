@@ -21,7 +21,8 @@ import {
   ChevronRight,
   ExternalLink,
   X,
-  UploadCloud
+  UploadCloud,
+  MessageCircle
 } from 'lucide-react';
 
 interface CrmSidebarProps {
@@ -89,6 +90,7 @@ export function CrmSidebar({
     { id: 'properties', label: 'Properties', icon: Building2, badge: 'Active', badgeColor: 'bg-emerald-100 text-emerald-700' },
     { id: 'site_visits', label: 'Site Visits', icon: CalendarCheck, badge: null },
     { id: 'calls', label: 'Calls', icon: PhoneCall, badge: null },
+    { id: 'whatsapp_crm', label: 'WhatsApp CRM', icon: MessageCircle, badge: 'WF-13', badgeColor: 'bg-emerald-100 text-emerald-800 font-bold' },
     { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, badge: null },
   ];
 

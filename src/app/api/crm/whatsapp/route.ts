@@ -1,0 +1,156 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
+
+function getN8nConfig() {
+  const baseUrl = (process.env.N8N_CRM_BASE_URL || 'https://n8n.truedeal.in/webhook').replace(/\/+$/, '');
+  const apiKey = (process.env.N8N_CRM_API_KEY || process.env.N8N_WHATSAPP_CRM_API_KEY || '').trim();
+  return { baseUrl, apiKey };
+}
+
+function normalizeArray(payload: any, keys: string[]): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  for (const k of keys) {
+    if (Array.isArray(payload[k])) return payload[k];
+  }
+  if (Array.isArray(payload.data)) return payload.data;
+  if (Array.isArray(payload.items)) return payload.items;
+  return [];
+}
+
+async function fetchN8nResource(baseUrl: string, apiKey: string, path: string) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: 'GET',
+    headers: {
+      'X-API-Key': apiKey,
+      Accept: 'application/json'
+    },
+    cache: 'no-store'
+  });
+  const text = await res.text();
+  let json: any = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = { raw: text };
+  }
+  if (!res.ok) {
+    throw new Error(json?.error || json?.message || `WF-13 ${path} returned HTTP ${res.status}`);
+  }
+  return json;
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const { baseUrl, apiKey } = getN8nConfig();
+    if (!apiKey) {
+      return NextResponse.json({
+        success: false,
+        needsApiKey: true,
+        baseUrl,
+        error: 'N8N_CRM_API_KEY (tdcrm_...) is not configured in .env.local on this server.'
+      });
+    }
+
+    const resource = new URL(req.url).searchParams.get('resource') || 'all';
+
+    if (resource === 'leads') {
+      const data = await fetchN8nResource(baseUrl, apiKey, '/crm/leads');
+      return NextResponse.json({ success: true, leads: normalizeArray(data, ['leads']) });
+    }
+    if (resource === 'enquiries') {
+      const data = await fetchN8nResource(baseUrl, apiKey, '/crm/enquiries');
+      return NextResponse.json({ success: true, enquiries: normalizeArray(data, ['enquiries']) });
+    }
+    if (resource === 'visits') {
+      const data = await fetchN8nResource(baseUrl, apiKey, '/crm/visits');
+      return NextResponse.json({ success: true, visits: normalizeArray(data, ['visits']) });
+    }
+    if (resource === 'messages') {
+      const data = await fetchN8nResource(baseUrl, apiKey, '/crm/messages');
+      return NextResponse.json({ success: true, messages: normalizeArray(data, ['messages']) });
+    }
+
+    const [leadsRaw, enquiriesRaw, visitsRaw, messagesRaw] = await Promise.all([
+      fetchN8nResource(baseUrl, apiKey, '/crm/leads'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/enquiries'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/visits'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/messages')
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      baseUrl,
+      leads: normalizeArray(leadsRaw, ['leads']),
+      enquiries: normalizeArray(enquiriesRaw, ['enquiries']),
+      visits: normalizeArray(visitsRaw, ['visits']),
+      messages: normalizeArray(messagesRaw, ['messages'])
+    });
+  } catch (error: any) {
+    console.error('GET /api/crm/whatsapp error:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Failed to fetch WhatsApp CRM data from WF-13' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { baseUrl, apiKey } = getN8nConfig();
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          needsApiKey: true,
+          error: 'N8N_CRM_API_KEY (tdcrm_...) is not configured in .env.local.'
+        },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const phone = String(body.phone || body.to || body.wa_id || '').trim();
+    const message = String(body.message || body.text || '').trim();
+
+    if (!phone || !message) {
+      return NextResponse.json(
+        { success: false, error: 'Phone number and message are required.' },
+        { status: 400 }
+      );
+    }
+
+    const res = await fetch(`${baseUrl}/crm/send`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey
+      },
+      body: JSON.stringify({
+        phone,
+        to: phone,
+        message,
+        text: message,
+        leadId: body.leadId || undefined,
+        name: body.name || undefined
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return NextResponse.json(
+        { success: false, error: data?.error || data?.message || `WF-13 /crm/send returned ${res.status}` },
+        { status: res.status }
+      );
+    }
+
+    return NextResponse.json({ success: true, result: data });
+  } catch (error: any) {
+    console.error('POST /api/crm/whatsapp error:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Failed to send WhatsApp message via WF-13' },
+      { status: 500 }
+    );
+  }
+}
