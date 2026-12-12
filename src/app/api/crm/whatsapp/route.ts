@@ -3,8 +3,17 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 function getN8nConfig() {
-  const baseUrl = (process.env.N8N_CRM_BASE_URL || 'https://n8n.truedeal.in/webhook').replace(/\/+$/, '');
-  const apiKey = (process.env.N8N_CRM_API_KEY || process.env.N8N_WHATSAPP_CRM_API_KEY || '').trim();
+  const baseUrl = (
+    process.env.WHATSAPP_CRM_API_URL ||
+    process.env.N8N_CRM_BASE_URL ||
+    'https://n8n.truedeal.in/webhook'
+  ).replace(/\/+$/, '');
+  const apiKey = (
+    process.env.WHATSAPP_CRM_API_KEY ||
+    process.env.N8N_CRM_API_KEY ||
+    process.env.N8N_WHATSAPP_CRM_API_KEY ||
+    ''
+  ).trim();
   return { baseUrl, apiKey };
 }
 
