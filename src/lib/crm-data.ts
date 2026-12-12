@@ -199,17 +199,17 @@ export function isBuyerLead(lead: {
   const status = (lead.status || '').toLowerCase();
   const desig = (lead.designation || '').toLowerCase();
 
-  // If code starts with BYR- or REQ-, it is definitely a buyer mandate
-  if (code.startsWith('BYR-') || code.startsWith('REQ-')) return true;
+  // Verified Buyer Mandates (BYR-* or explicit buyer uploads) go to the Buyers tab
+  if (code.startsWith('BYR-')) return true;
 
-  // Source types indicating buyer imports or buyer uploads
+  // Source types indicating verified buyer imports or buyer uploads
   if (srcType === 'bulk_upload' || srcType === 'import' || srcType === 'buyer') return true;
 
-  // Source names
-  if (src.includes('excel') || src.includes('upload') || src.includes('buyer')) return true;
+  // Source names explicitly for verified buyer lists
+  if (src.includes('excel bulk upload') || src.includes('buyer')) return true;
 
-  // Status or designation containing buyer
-  if (status.includes('buyer') || desig.includes('buyer')) return true;
+  // Explicit Verified Buyer status (do NOT match 'Prospective Buyer' website/WhatsApp leads)
+  if (status === 'verified buyer') return true;
 
   return false;
 }

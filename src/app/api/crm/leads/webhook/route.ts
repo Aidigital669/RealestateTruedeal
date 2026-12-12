@@ -79,15 +79,29 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Intelligent Field Normalization (handles varied naming conventions from different landing pages)
+    // 2. Intelligent Field Normalization (supports WhatsApp automation + external landing pages)
+    const isWhatsApp = Boolean(
+      body.wa_id ||
+      body.whatsapp ||
+      body.pushName ||
+      body.profile_name ||
+      body.chatId ||
+      String(body.channel || '').toLowerCase() === 'whatsapp' ||
+      String(body.source || '').toLowerCase().includes('whatsapp')
+    );
+
     const name = (
       body.name ||
       body.fullName ||
       body.full_name ||
+      body.profile_name ||
+      body.pushName ||
+      body.contact_name ||
+      body.senderName ||
       body.customerName ||
       body.clientName ||
       `${body.firstName || ""} ${body.lastName || ""}`.trim() ||
-      "Website Visitor"
+      (isWhatsApp ? "WhatsApp Lead" : "Website Visitor")
     ).trim();
 
     const rawPhone =
@@ -95,9 +109,13 @@ export async function POST(req: NextRequest) {
       body.mobile ||
       body.phoneNumber ||
       body.phone_number ||
+      body.contact_number ||
       body.contact ||
       body.tel ||
-      body.whatsapp;
+      body.whatsapp ||
+      body.wa_id ||
+      body.from ||
+      body.sender;
 
     const phone = rawPhone ? String(rawPhone).trim() : null;
     const email = (body.email || body.emailAddress || body.email_address || body.mail || "").trim() || null;
@@ -125,13 +143,19 @@ export async function POST(req: NextRequest) {
     const bhk = (
       body.bhk ||
       body.configuration ||
+      body.property_type ||
+      body.propertyType ||
       body.unitType ||
       body.spaceType ||
       body.officeSize ||
       "Commercial / Office Space"
     ).trim();
 
-    const budget = (body.budget || body.price || body.priceRange || "On Request").trim();
+    const formattedMinMaxBudget =
+      body.budget_min || body.budget_max
+        ? `${body.budget_min || ''}${body.budget_min && body.budget_max ? ' - ' : ''}${body.budget_max || ''}`.trim()
+        : '';
+    const budget = (body.budget || formattedMinMaxBudget || body.price || body.priceRange || "On Request").trim();
     let budgetRaw = 15000000;
     if (body.budgetRaw) {
       budgetRaw = parseFloat(body.budgetRaw) || 15000000;
@@ -145,8 +169,9 @@ export async function POST(req: NextRequest) {
     }
 
     const location = (body.location || body.city || body.locality || "Pune, Maharashtra").trim();
-    const source = (body.source || body.website || body.origin || "opus1profile.com").trim();
-    const message = body.message || body.notes || body.query || body.comments || body.requirementNotes || "";
+    const source = (body.source || body.website || body.origin || (isWhatsApp ? "WhatsApp Automation" : "opus1profile.com")).trim();
+    const sourceType = isWhatsApp ? "whatsapp" : "website";
+    const message = body.message || body.message_text || body.text || body.body || body.notes || body.query || body.comments || body.requirementNotes || "";
 
     // Compile marketing & UTM telemetry
     const telemetryItems = [
@@ -210,7 +235,8 @@ export async function POST(req: NextRequest) {
       resultLead.isExisting = true;
     } else {
       // 4. Generate New Lead Code
-      const code = `LD-${Math.floor(1000 + Math.random() * 9000)}`;
+      const prefix = isWhatsApp ? 'WA' : 'LD';
+      const code = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       // Initial Lead DNA for algorithmic qualification
       const leadDna = JSON.stringify({
@@ -233,7 +259,7 @@ export async function POST(req: NextRequest) {
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
           $10, $11, $12, $13, $14, $15,
-          $16, 'website', 'New Lead', 'new', 'hot', 'Unassigned', $17, $18,
+          $16, $19, 'New Lead', 'new', 'hot', 'Unassigned', $17, $18,
           NOW(), NOW()
         )
         RETURNING 
@@ -247,7 +273,7 @@ export async function POST(req: NextRequest) {
           name,
           phone || "N/A",
           email,
-          "Website Prospect",
+          isWhatsApp ? "WhatsApp Chat Lead" : "Website Prospect",
           null,
           location,
           false,
@@ -261,6 +287,7 @@ export async function POST(req: NextRequest) {
           source,
           newEnquiryNote,
           leadDna,
+          sourceType,
         ]
       );
 
