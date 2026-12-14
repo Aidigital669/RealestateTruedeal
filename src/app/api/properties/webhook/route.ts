@@ -234,13 +234,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const configuredSecret = (
-      process.env.PROPERTY_WEBHOOK_API_KEY ||
-      process.env.CRM_WEBHOOK_API_KEY ||
-      ''
-    ).trim();
+    const validSecrets = [
+      process.env.PROPERTY_API_KEY,
+      process.env.PROPERTY_WEBHOOK_API_KEY,
+      process.env.CRM_WEBHOOK_API_KEY
+    ]
+      .map((k) => String(k || '').trim())
+      .filter(Boolean);
 
-    if (configuredSecret) {
+    if (validSecrets.length > 0) {
       const headerKey = req.headers.get('x-api-key');
       const authHeader = req.headers.get('authorization');
       const bearerKey = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
@@ -248,7 +250,7 @@ export async function POST(req: NextRequest) {
       const bodyKey = rawBody?.apiKey || rawBody?.api_key;
       const clientKey = (headerKey || bearerKey || queryKey || bodyKey || '').trim();
 
-      if (clientKey !== configuredSecret) {
+      if (!validSecrets.includes(clientKey)) {
         return NextResponse.json(
           { success: false, error: 'Unauthorized: Invalid or missing x-api-key / Bearer token.' },
           { status: 401, headers: corsHeaders }

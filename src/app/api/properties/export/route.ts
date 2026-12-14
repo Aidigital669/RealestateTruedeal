@@ -4,6 +4,7 @@ import { parseDossierData } from '@/lib/dossier-parser';
 import { resolvePropertyPrice } from '@/lib/price-utils';
 import { resolveCityAndState, cleanPropertyLocationText } from '@/lib/location-city';
 import { getPropertySlug } from '@/lib/slug';
+import { extractExtendedFields } from '@/lib/property-fields-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,31 @@ function pickFirstNonEmpty(...vals: any[]): string | null {
 
 export async function GET(req: NextRequest) {
   try {
+    const validKeys = [
+      process.env.PROPERTY_API_KEY,
+      process.env.PROPERTY_WEBHOOK_API_KEY,
+      process.env.CRM_WEBHOOK_API_KEY
+    ]
+      .map((k) => String(k || '').trim())
+      .filter(Boolean);
+
+    const headerKey = req.headers.get('x-api-key');
+    const authHeader = req.headers.get('authorization');
+    const bearerKey = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const queryKey = req.nextUrl.searchParams.get('api_key') || req.nextUrl.searchParams.get('apiKey');
+    const providedKey = (headerKey || bearerKey || queryKey || '').trim();
+
+    if (providedKey && validKeys.length > 0 && !validKeys.includes(providedKey)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Invalid x-api-key / Bearer token.' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
+    const idParam = searchParams.get('id');
+    const refParam = searchParams.get('ref') || searchParams.get('refNumber');
+    const searchParam = searchParams.get('search') || searchParams.get('q');
     const statusFilter = searchParams.get('status');
     const limitParam = Number(searchParams.get('limit') || '0');
     const limitClause =
@@ -29,11 +54,24 @@ export async function GET(req: NextRequest) {
         : '';
 
     const params: any[] = [];
-    let whereSql = '1=1';
+    const clauses: string[] = ['1=1'];
+    if (idParam && /^\d+$/.test(idParam.trim())) {
+      params.push(Number(idParam.trim()));
+      clauses.push(`p.id = $${params.length}`);
+    }
+    if (refParam && refParam.trim()) {
+      params.push(refParam.trim());
+      clauses.push(`(LOWER(COALESCE(p."refNumber", '')) = LOWER($${params.length}) OR LOWER(COALESCE(p."dossierData"->>'RefNumber', '')) = LOWER($${params.length}))`);
+    }
+    if (searchParam && searchParam.trim()) {
+      params.push(`%${searchParam.trim()}%`);
+      clauses.push(`(p.title ILIKE $${params.length} OR p.address ILIKE $${params.length} OR COALESCE(p."propertyName", '') ILIKE $${params.length})`);
+    }
     if (statusFilter && statusFilter !== 'all') {
       params.push(statusFilter);
-      whereSql = `p."publishStatus" = $${params.length}`;
+      clauses.push(`p."publishStatus" = $${params.length}`);
     }
+    const whereSql = clauses.join(' AND ');
 
     const rows = await query(
       `
@@ -99,9 +137,11 @@ export async function GET(req: NextRequest) {
       const employeeName = pickFirstNonEmpty(p.employeeName, dossier.EmployeeName);
       const employeeMobile = pickFirstNonEmpty(p.employeeMobile, dossier.EmployeeMobile);
       const employeeEmail = pickFirstNonEmpty(p.employeeEmail, dossier.EmployeeEmail);
+      const ext = extractExtendedFields({ ...p, dossier });
 
       return {
         ...p,
+        ...ext,
         name: p.title,
         slug: p.slug || getPropertySlug({ id: p.id, name: p.title, locality }),
         locality,
