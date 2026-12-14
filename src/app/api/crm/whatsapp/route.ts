@@ -82,10 +82,10 @@ export async function GET(req: NextRequest) {
     }
 
     const [leadsRaw, enquiriesRaw, visitsRaw, messagesRaw] = await Promise.all([
-      fetchN8nResource(baseUrl, apiKey, '/crm/leads'),
-      fetchN8nResource(baseUrl, apiKey, '/crm/enquiries'),
-      fetchN8nResource(baseUrl, apiKey, '/crm/visits'),
-      fetchN8nResource(baseUrl, apiKey, '/crm/messages')
+      fetchN8nResource(baseUrl, apiKey, '/crm/leads?limit=200'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/enquiries?limit=200'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/visits?limit=200'),
+      fetchN8nResource(baseUrl, apiKey, '/crm/messages?limit=200')
     ]);
 
     return NextResponse.json({
