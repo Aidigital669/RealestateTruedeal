@@ -39,10 +39,27 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      const recipient = await queryOne<any>(
-        `SELECT id, campaign_id, status FROM whatsapp_campaign_recipients WHERE provider_message_id = $1 LIMIT 1;`,
+      let recipient = await queryOne<any>(
+        `SELECT id, campaign_id, status FROM whatsapp_campaign_recipients WHERE provider_message_id = $1::text LIMIT 1;`,
         [providerMessageId]
       );
+      if (!recipient && ev.campaign_id && (ev.recipient_id || ev.recipient_e164)) {
+        const phoneDigits = String(ev.recipient_e164 || ev.recipient_id || '').replace(/\D/g, '');
+        if (phoneDigits) {
+          recipient = await queryOne<any>(
+            `SELECT id, campaign_id, status FROM whatsapp_campaign_recipients
+             WHERE campaign_id = $1::int AND regexp_replace(whatsapp_number, '[^0-9]', '', 'g') LIKE '%' || RIGHT($2::text, 10)
+             LIMIT 1;`,
+            [Number(ev.campaign_id), phoneDigits]
+          );
+        }
+      }
+
+      const errorText =
+        ev.error ||
+        ev.error_details ||
+        ev.error_message ||
+        (ev.error_code ? `Error ${ev.error_code}` : null);
 
       if (recipient) {
         const mappedStatus =
@@ -52,33 +69,55 @@ export async function POST(req: NextRequest) {
 
         await query(
           `UPDATE whatsapp_campaign_recipients
-           SET status = $1,
-               delivered_at = CASE WHEN $1 IN ('Delivered', 'Read') THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
-               read_at = CASE WHEN $1 = 'Read' THEN COALESCE(read_at, NOW()) ELSE read_at END,
-               error_details = COALESCE($2, error_details),
+           SET status = CASE
+                 WHEN status = 'Read' AND $1::text IN ('Sent', 'Delivered') THEN status
+                 WHEN status = 'Delivered' AND $1::text = 'Sent' THEN status
+                 ELSE $1::varchar
+               END,
+               provider_message_id = COALESCE(provider_message_id, $4::text),
+               delivered_at = CASE WHEN $1::text IN ('Delivered', 'Read') THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
+               read_at = CASE WHEN $1::text = 'Read' THEN COALESCE(read_at, NOW()) ELSE read_at END,
+               error_details = COALESCE($2::text, error_details),
                updated_at = NOW()
-           WHERE id = $3;`,
-          [mappedStatus, ev.error || ev.error_details || null, recipient.id]
+           WHERE id = $3::int;`,
+          [mappedStatus, errorText ? String(errorText) : null, Number(recipient.id), providerMessageId]
         );
 
         await query(
           `UPDATE whatsapp_message_jobs
-           SET status = $1, error_details = COALESCE($2, error_details), updated_at = NOW()
-           WHERE provider_message_id = $3;`,
-          [mappedStatus, ev.error || ev.error_details || null, providerMessageId]
+           SET status = $1::varchar,
+               error_details = COALESCE($2::text, error_details),
+               updated_at = NOW()
+           WHERE provider_message_id = $3::text;`,
+          [mappedStatus, errorText ? String(errorText) : null, providerMessageId]
         );
 
-        if (mappedStatus === 'Delivered') {
-          await query(`UPDATE whatsapp_campaigns SET delivered_count = delivered_count + 1, updated_at = NOW() WHERE id = $1;`, [recipient.campaign_id]);
-        } else if (mappedStatus === 'Read') {
-          await query(`UPDATE whatsapp_campaigns SET read_count = read_count + 1, updated_at = NOW() WHERE id = $1;`, [recipient.campaign_id]);
-        } else if (mappedStatus === 'Failed') {
-          await query(`UPDATE whatsapp_campaigns SET failed_count = failed_count + 1, updated_at = NOW() WHERE id = $1;`, [recipient.campaign_id]);
-        }
+        await query(
+          `UPDATE whatsapp_campaigns c
+           SET sent_count = (
+                 SELECT COUNT(*)::int FROM whatsapp_campaign_recipients r
+                 WHERE r.campaign_id = c.id AND r.status IN ('Sent', 'Delivered', 'Read')
+               ),
+               delivered_count = (
+                 SELECT COUNT(*)::int FROM whatsapp_campaign_recipients r
+                 WHERE r.campaign_id = c.id AND r.status IN ('Delivered', 'Read')
+               ),
+               read_count = (
+                 SELECT COUNT(*)::int FROM whatsapp_campaign_recipients r
+                 WHERE r.campaign_id = c.id AND r.status = 'Read'
+               ),
+               failed_count = (
+                 SELECT COUNT(*)::int FROM whatsapp_campaign_recipients r
+                 WHERE r.campaign_id = c.id AND r.status = 'Failed'
+               ),
+               updated_at = NOW()
+           WHERE c.id = $1::int;`,
+          [Number(recipient.campaign_id)]
+        );
       }
 
       await query(
-        `UPDATE whatsapp_messages SET status = $1 WHERE provider_message_id = $2;`,
+        `UPDATE whatsapp_messages SET status = $1::varchar WHERE provider_message_id = $2::text;`,
         [rawStatus, providerMessageId]
       );
 
