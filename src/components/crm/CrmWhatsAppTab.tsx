@@ -397,9 +397,9 @@ export function CrmWhatsAppTab() {
   }, [employees]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Header */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-zinc-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white p-3 sm:px-4 sm:py-3 rounded-2xl border border-zinc-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-[#25D366]/15 text-[#128C7E] flex items-center justify-center border border-[#25D366]/30">
             <MessageCircle className="w-6 h-6" />
@@ -475,9 +475,9 @@ export function CrmWhatsAppTab() {
           <span>Loading WhatsApp Shared Inbox...</span>
         </div>
       ) : activeSubTab === 'chat' ? (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Inbox Filter Bar */}
-          <div className="bg-white rounded-2xl border border-zinc-200 p-2 flex items-center gap-1.5 overflow-x-auto">
+          <div className="bg-white rounded-2xl border border-zinc-200 p-1.5 flex items-center gap-1.5 overflow-x-auto">
             {INBOX_FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -495,7 +495,7 @@ export function CrmWhatsAppTab() {
           </div>
 
           {/* 3-Column Shared Inbox */}
-          <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[660px]">
+          <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100dvh-235px)] min-h-[420px] max-h-[680px]">
             {/* Col 1: Thread List */}
             <div className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-zinc-200 flex flex-col min-h-0">
               <div className="p-3 border-b border-zinc-100">
