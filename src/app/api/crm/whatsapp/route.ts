@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+import { ensureCrmCampaignSchema } from '@/lib/crm-campaign-schema';
+import { normalizePhoneNumber } from '@/lib/crm-api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,11 +84,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, messages: normalizeArray(data, ['messages']) });
     }
 
-    const [leadsRaw, enquiriesRaw, visitsRaw, messagesRaw] = await Promise.all([
+    const [leadsRaw, enquiriesRaw, visitsRaw, messagesRaw, crmLeads, employees, localMessages] = await Promise.all([
       fetchN8nResource(baseUrl, apiKey, '/crm/leads?limit=200'),
       fetchN8nResource(baseUrl, apiKey, '/crm/enquiries?limit=200'),
       fetchN8nResource(baseUrl, apiKey, '/crm/visits?limit=200'),
-      fetchN8nResource(baseUrl, apiKey, '/crm/messages?limit=200')
+      fetchN8nResource(baseUrl, apiKey, '/crm/messages?limit=200'),
+      query(`SELECT id, code, name, phone, location, property_interest, bhk, budget, status, stage, source, assigned_to, notes, dna, updated_at FROM crm_leads ORDER BY updated_at DESC LIMIT 500;`).catch(() => []),
+      query(`SELECT id, name, email, phone, role, status FROM crm_employees ORDER BY id ASC;`).catch(() => []),
+      ensureCrmCampaignSchema().then(() => query(`SELECT * FROM whatsapp_messages ORDER BY created_at DESC LIMIT 200;`)).catch(() => [])
     ]);
 
     return NextResponse.json({
@@ -94,7 +100,10 @@ export async function GET(req: NextRequest) {
       leads: normalizeArray(leadsRaw, ['leads']),
       enquiries: normalizeArray(enquiriesRaw, ['enquiries']),
       visits: normalizeArray(visitsRaw, ['visits']),
-      messages: normalizeArray(messagesRaw, ['messages'])
+      messages: normalizeArray(messagesRaw, ['messages']),
+      crmLeads,
+      employees,
+      localMessages
     });
   } catch (error: any) {
     console.error('GET /api/crm/whatsapp error:', error);
@@ -153,6 +162,19 @@ export async function POST(req: NextRequest) {
         { status: res.status }
       );
     }
+
+    // Persist outbound reply in local whatsapp_messages for two-way Shared Inbox sync
+    try {
+      await ensureCrmCampaignSchema();
+      const norm = normalizePhoneNumber(phone);
+      const pMsgId = data?.messageId || data?.wa_message_id || `out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await query(
+        `INSERT INTO whatsapp_messages (phone, direction, message_type, body, provider_message_id, status, is_read)
+         VALUES ($1, 'outbound', 'text', $2, $3, 'sent', TRUE)
+         ON CONFLICT (provider_message_id) DO NOTHING;`,
+        [norm, message, pMsgId]
+      );
+    } catch {}
 
     return NextResponse.json({ success: true, result: data });
   } catch (error: any) {

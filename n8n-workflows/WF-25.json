@@ -1,0 +1,74 @@
+{
+  "name": "WF-25: Campaign Re-engagement",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Daily Re-engagement Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Evaluate Inactive Eligible Segment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://realestate.truedeal.in/api/crm/contacts/segments",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.CRM_WEBHOOK_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"filters\": { \"leadStatus\": \"Follow-up\", \"excludeOptedOut\": true, \"excludeSuppressed\": true } }"
+      }
+    }
+  ],
+  "connections": {
+    "Daily Re-engagement Check": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Inactive Eligible Segment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "WF-99"
+  },
+  "tags": [
+    {
+      "name": "TrueDeal-CRM"
+    }
+  ]
+}

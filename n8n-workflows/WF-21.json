@@ -1,0 +1,69 @@
+{
+  "name": "WF-21: WhatsApp Delivery & Incoming Webhook",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Provider Status Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "truedeal-wa-status",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Forward Delivery Status to CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://realestate.truedeal.in/api/crm/whatsapp/webhook/status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.CRM_WEBHOOK_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}"
+      }
+    }
+  ],
+  "connections": {
+    "Provider Status Webhook": {
+      "main": [
+        [
+          {
+            "node": "Forward Delivery Status to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "WF-99"
+  },
+  "tags": [
+    {
+      "name": "TrueDeal-CRM"
+    }
+  ]
+}

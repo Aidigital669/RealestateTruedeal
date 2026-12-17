@@ -1,0 +1,69 @@
+{
+  "name": "WF-24: Automatic Lead Distribution",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Lead Assign Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "truedeal-lead-assign",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Assign via CRM Rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://realestate.truedeal.in/api/crm/leads/{{ $json.body.leadId }}/assign",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.CRM_WEBHOOK_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}"
+      }
+    }
+  ],
+  "connections": {
+    "Lead Assign Webhook": {
+      "main": [
+        [
+          {
+            "node": "Assign via CRM Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "WF-99"
+  },
+  "tags": [
+    {
+      "name": "TrueDeal-CRM"
+    }
+  ]
+}

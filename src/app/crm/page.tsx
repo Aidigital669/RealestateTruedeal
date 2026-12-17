@@ -15,6 +15,9 @@ import { CrmLeadDossier } from '@/components/crm/CrmLeadDossier';
 import { CrmTelephonyBanner } from '@/components/crm/CrmTelephonyBanner';
 import { CrmPropertiesTab } from '@/components/crm/CrmPropertiesTab';
 import { CrmWhatsAppTab } from '@/components/crm/CrmWhatsAppTab';
+import { CrmCampaignsTab } from '@/components/crm/CrmCampaignsTab';
+import { CrmFollowupsTab } from '@/components/crm/CrmFollowupsTab';
+import CrmContactsTab from '@/components/crm/CrmContactsTab';
 import { CrmAddLeadModal } from '@/components/crm/CrmAddLeadModal';
 import { CrmBuyerUploadModal } from '@/components/crm/CrmBuyerUploadModal';
 import { CRM_LEADS_DATA, CrmLead, isBuyerLead } from '@/lib/crm-data';
@@ -337,6 +340,21 @@ export default function CrmPage() {
           {sidebarTab === 'whatsapp_crm' && (
             <CrmWhatsAppTab />
           )}
+
+          {/* Tab: Contacts Management */}
+          {sidebarTab === 'contacts' && (
+            <CrmContactsTab onRefresh={fetchLeads} />
+          )}
+
+          {/* Tab: Follow-ups */}
+          {sidebarTab === 'followups' && (
+            <CrmFollowupsTab />
+          )}
+
+          {/* Tab: WhatsApp Campaigns */}
+          {sidebarTab === 'campaigns' && (
+            <CrmCampaignsTab />
+          )}
           
           {/* Tab: Properties */}
           {sidebarTab === 'properties' && (
@@ -360,7 +378,10 @@ export default function CrmPage() {
             sidebarTab !== 'customers' &&
             sidebarTab !== 'site_visits' &&
             sidebarTab !== 'calls' &&
+            sidebarTab !== 'followups' &&
             sidebarTab !== 'whatsapp_crm' &&
+            sidebarTab !== 'contacts' &&
+            sidebarTab !== 'campaigns' &&
             sidebarTab !== 'properties' &&
             sidebarTab !== 'dashboard' && (
               <div className="bg-white border border-zinc-200 rounded-2xl p-8 text-center space-y-3">

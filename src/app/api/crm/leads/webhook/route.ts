@@ -295,6 +295,30 @@ export async function POST(req: NextRequest) {
       resultLead.isExisting = false;
     }
 
+    // 4b. Sync/upsert into central whatsapp_contacts (WF-15 / Website Lead)
+    if (phone && phone !== "N/A") {
+      try {
+        const { upsertWhatsAppContact } = await import('@/lib/whatsapp-contacts');
+        await upsertWhatsAppContact({
+          fullName: name,
+          whatsappNumber: phone,
+          email: email || null,
+          city: location || null,
+          propertyType: bhk || null,
+          projectInterest: propertyInterest || null,
+          budgetMax: budgetRaw || null,
+          leadSource: source || 'Website',
+          leadId: resultLead?.id ? Number(resultLead.id) : null,
+          assignedEmployee: resultLead?.assignedTo || 'Unassigned',
+          marketingConsent: isWhatsApp ? true : Boolean(body.marketingConsent),
+          consentSource: isWhatsApp ? 'WF-15 WhatsApp Lead' : 'Website Form',
+          actor: 'WF-15'
+        });
+      } catch (contactSyncErr) {
+        console.warn('WF-15 contact sync warning:', contactSyncErr);
+      }
+    }
+
     // 5. Also bridge to WebsiteEnquiry table for unified administration view
     try {
       const enquirySubject = `Lead from ${source}: ${propertyInterest}`;
