@@ -106,10 +106,41 @@ export default function CrmContactsTab({ employees = [], onRefresh }: CrmContact
   const [selectedContactId, setSelectedContactId] = useState<number | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [directWaText, setDirectWaText] = useState('');
+  const [sendingDirectWa, setSendingDirectWa] = useState(false);
 
   const showNotice = (type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
     setTimeout(() => setToast(null), 5000);
+  };
+
+  const handleSendDirectWhatsApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detailData?.contact?.whatsapp_number || !directWaText.trim()) return;
+    setSendingDirectWa(true);
+    try {
+      const res = await fetch('/api/crm/whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: detailData.contact.whatsapp_number,
+          message: directWaText.trim(),
+          leadId: detailData.contact.lead_id || undefined
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDirectWaText('');
+        showNotice('ok', 'WhatsApp message sent successfully');
+        openContactDetail(detailData.contact.id);
+      } else {
+        showNotice('err', data.error || 'Failed to send WhatsApp message');
+      }
+    } catch {
+      showNotice('err', 'Network error while sending WhatsApp message');
+    } finally {
+      setSendingDirectWa(false);
+    }
   };
 
   const fetchContacts = useCallback(async () => {
@@ -1188,6 +1219,29 @@ export default function CrmContactsTab({ employees = [], onRefresh }: CrmContact
                     </div>
                   )}
                 </div>
+
+                {/* Quick Send Direct WhatsApp Message */}
+                <form onSubmit={handleSendDirectWhatsApp} className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                  <div className="font-semibold text-emerald-900 flex items-center gap-1.5 text-xs">
+                    <Send className="w-3.5 h-3.5 text-emerald-600" /> Send Direct WhatsApp Message
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={directWaText}
+                      onChange={(e) => setDirectWaText(e.target.value)}
+                      placeholder={`Message ${detailData.contact.full_name} on WhatsApp...`}
+                      className="flex-1 px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingDirectWa || !directWaText.trim()}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                    >
+                      {sendingDirectWa ? 'Sending...' : 'Send'}
+                    </button>
+                  </div>
+                </form>
 
                 {/* Linked Lead */}
                 {detailData.lead && (

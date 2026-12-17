@@ -310,8 +310,8 @@ export async function POST(req: NextRequest) {
           leadSource: source || 'Website',
           leadId: resultLead?.id ? Number(resultLead.id) : null,
           assignedEmployee: resultLead?.assignedTo || 'Unassigned',
-          marketingConsent: isWhatsApp ? true : Boolean(body.marketingConsent),
-          consentSource: isWhatsApp ? 'WF-15 WhatsApp Lead' : 'Website Form',
+          marketingConsent: body.marketingConsent !== undefined ? Boolean(body.marketingConsent) : true,
+          consentSource: isWhatsApp ? 'WF-15 WhatsApp Lead' : 'Website Enquiry Form',
           actor: 'WF-15'
         });
       } catch (contactSyncErr) {

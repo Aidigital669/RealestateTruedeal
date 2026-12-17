@@ -60,7 +60,11 @@ export async function POST(req: NextRequest) {
       [normPhone]
     );
 
+    // Compliance: STOP / UNSUBSCRIBE opt-out handling
+    const isOptOut = /^(stop|unsubscribe|opt\s*out|cancel|quit|dnd)\b/i.test(messageBody);
+
     // Sync/upsert contact into central whatsapp_contacts (WF-13)
+    // New inbound WhatsApp contacts are consented unless they are sending STOP or already opted out
     const contactName = String(body.name || body.profileName || body.pushName || lead?.name || 'WhatsApp Contact').trim();
     await upsertWhatsAppContact({
       fullName: contactName,
@@ -68,6 +72,8 @@ export async function POST(req: NextRequest) {
       leadSource: 'WhatsApp',
       leadId: lead?.id || null,
       assignedEmployee: lead?.assigned_to || 'Unassigned',
+      marketingConsent: !isOptOut,
+      consentSource: isOptOut ? 'WhatsApp STOP' : 'WhatsApp Inbound Enquiry',
       actor: 'WF-13'
     }).catch((err) => console.warn('WF-13 contact upsert warning:', err));
 
@@ -79,8 +85,6 @@ export async function POST(req: NextRequest) {
       [normPhone]
     );
 
-    // Compliance: STOP / UNSUBSCRIBE opt-out handling
-    const isOptOut = /^(stop|unsubscribe|opt\s*out|cancel|quit|dnd)\b/i.test(messageBody);
     if (isOptOut) {
       await query(
         `UPDATE whatsapp_contacts
