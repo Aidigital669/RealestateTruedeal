@@ -171,11 +171,17 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
   // Trigger WF-19 orchestrator on n8n if configured
   const n8nOrchestratorUrl = (process.env.N8N_CAMPAIGN_ORCHESTRATOR_URL || '').trim();
   if (n8nOrchestratorUrl && nextStatus === 'Active') {
+    const n8nApiKey = (
+      process.env.N8N_CRM_API_KEY ||
+      process.env.WHATSAPP_CRM_API_KEY ||
+      process.env.CRM_WEBHOOK_API_KEY ||
+      ''
+    ).trim();
     fetch(n8nOrchestratorUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': process.env.CRM_WEBHOOK_API_KEY || ''
+        'x-api-key': n8nApiKey
       },
       body: JSON.stringify({ campaignId, code: campaign.code, queuedCount })
     }).catch((err) => console.warn('WF-19 trigger notice:', err?.message));
