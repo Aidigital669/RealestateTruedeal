@@ -34,7 +34,7 @@ export interface AudienceFilters {
 
 export interface EvaluatedRecipient {
   contactId?: number | null;
-  leadId: number;
+  leadId: number | null;
   name: string;
   phone: string;
   normalizedPhone: string;
@@ -298,7 +298,7 @@ export async function evaluateAudience(filters: AudienceFilters = {}): Promise<{
 
     const item: EvaluatedRecipient = {
       contactId: l.contactId ?? null,
-      leadId: Number(l.leadId || 0),
+      leadId: l.leadId && Number(l.leadId) > 0 ? Number(l.leadId) : null,
       name: l.name || 'Customer',
       phone: l.phone || '',
       normalizedPhone: norm,

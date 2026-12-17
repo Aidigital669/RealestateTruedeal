@@ -99,18 +99,20 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
 
   // Insert excluded recipients for audit visibility
   for (const ex of evaluation.excluded) {
+    const exLeadId = ex.leadId && Number(ex.leadId) > 0 ? Number(ex.leadId) : null;
     await query(
       `INSERT INTO whatsapp_campaign_recipients (
         campaign_id, lead_id, contact_name, whatsapp_number, status, exclusion_reason
       )
       VALUES ($1, $2, $3, $4, 'Skipped', $5)
       ON CONFLICT (campaign_id, whatsapp_number) DO NOTHING;`,
-      [campaignId, ex.leadId, ex.name, ex.normalizedPhone || ex.phone || `invalid-${ex.leadId}`, ex.exclusionReason || 'Excluded']
+      [campaignId, exLeadId, ex.name, ex.normalizedPhone || ex.phone || `invalid-${ex.contactId || exLeadId || 'unknown'}`, ex.exclusionReason || 'Excluded']
     );
   }
 
   // Insert eligible recipients + pending queue jobs
   for (const rec of evaluation.eligible) {
+    const recLeadId = rec.leadId && Number(rec.leadId) > 0 ? Number(rec.leadId) : null;
     const varData = resolveVariableData(rec, mapping, propertyCtx);
     const insertedRec = await queryOne<any>(
       `INSERT INTO whatsapp_campaign_recipients (
@@ -119,7 +121,7 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
       VALUES ($1, $2, $3, $4, 'Pending', $5)
       ON CONFLICT (campaign_id, whatsapp_number) DO NOTHING
       RETURNING id;`,
-      [campaignId, rec.leadId, rec.name, rec.normalizedPhone, JSON.stringify(varData)]
+      [campaignId, recLeadId, rec.name, rec.normalizedPhone, JSON.stringify(varData)]
     );
 
     if (insertedRec?.id) {
@@ -132,7 +134,7 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
         [
           campaignId,
           insertedRec.id,
-          rec.leadId,
+          recLeadId,
           rec.normalizedPhone,
           campaign.template_id || null,
           campaign.template_name || null,
