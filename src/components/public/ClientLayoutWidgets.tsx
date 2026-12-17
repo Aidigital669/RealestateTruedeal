@@ -19,6 +19,11 @@ const FeaturedAdsBar = dynamic(
   { ssr: false }
 );
 
+const StickyWhatsAppButton = dynamic(
+  () => import('@/components/public/StickyWhatsAppButton').then((m) => m.StickyWhatsAppButton),
+  { ssr: false }
+);
+
 export function ClientLayoutWidgets() {
   return (
     <>
@@ -28,6 +33,7 @@ export function ClientLayoutWidgets() {
       <FloatingCompareBar />
       <TimedEnquiryModal />
       <FeaturedAdsBar />
+      <StickyWhatsAppButton />
     </>
   );
 }
