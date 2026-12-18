@@ -69,11 +69,12 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
   if (!campaign) throw new Error('Campaign not found');
 
   // Validate template is approved
+  let tplRow: any = null;
   if (campaign.template_id) {
-    const tpl = await queryOne<any>(`SELECT * FROM whatsapp_templates WHERE id = $1;`, [campaign.template_id]);
-    if (!tpl) throw new Error('Selected WhatsApp template not found');
-    if (String(tpl.status || '').toUpperCase() !== 'APPROVED') {
-      throw new Error(`Template "${tpl.name}" is ${tpl.status}. Only APPROVED templates can be sent.`);
+    tplRow = await queryOne<any>(`SELECT * FROM whatsapp_templates WHERE id = $1;`, [campaign.template_id]);
+    if (!tplRow) throw new Error('Selected WhatsApp template not found');
+    if (String(tplRow.status || '').toUpperCase() !== 'APPROVED') {
+      throw new Error(`Template "${tplRow.name}" is ${tplRow.status}. Only APPROVED templates can be sent.`);
     }
   }
 
@@ -110,6 +111,21 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
     );
   }
 
+  const rawJobMediaUrl =
+    campaign.media_url ||
+    (tplRow && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(tplRow.header_type || '').toUpperCase())
+      ? tplRow.header_content
+      : null);
+  const effectiveMediaUrl =
+    rawJobMediaUrl && String(rawJobMediaUrl).startsWith('/')
+      ? `https://realestate.truedeal.in${rawJobMediaUrl}`
+      : rawJobMediaUrl || null;
+  const effectiveMediaType =
+    campaign.media_type ||
+    (tplRow && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(tplRow.header_type || '').toUpperCase())
+      ? String(tplRow.header_type).toUpperCase()
+      : null);
+
   // Insert eligible recipients + pending queue jobs
   for (const rec of evaluation.eligible) {
     const recLeadId = rec.leadId && Number(rec.leadId) > 0 ? Number(rec.leadId) : null;
@@ -128,9 +144,10 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
       await query(
         `INSERT INTO whatsapp_message_jobs (
           campaign_id, recipient_id, lead_id, whatsapp_number,
-          template_id, template_name, variable_data, status, scheduled_at, next_attempt_at
+          template_id, template_name, variable_data, media_type, media_url,
+          status, scheduled_at, next_attempt_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'Pending', COALESCE($8, NOW()), COALESCE($8, NOW()));`,
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Pending', COALESCE($10, NOW()), COALESCE($10, NOW()));`,
         [
           campaignId,
           insertedRec.id,
@@ -139,6 +156,8 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
           campaign.template_id || null,
           campaign.template_name || null,
           JSON.stringify(varData),
+          effectiveMediaType,
+          effectiveMediaUrl,
           campaign.scheduled_at || null
         ]
       );

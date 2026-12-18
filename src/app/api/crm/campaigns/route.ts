@@ -118,14 +118,22 @@ export async function POST(req: NextRequest) {
     const scheduleMode = body.scheduleMode === 'schedule' ? 'schedule' : 'now';
     const initialStatus = scheduleMode === 'schedule' ? 'Scheduled' : 'Draft';
 
+    const rawMediaUrl = body.mediaUrl ? String(body.mediaUrl).trim() : null;
+    const normalizedMediaUrl =
+      rawMediaUrl && rawMediaUrl.startsWith('/')
+        ? `https://realestate.truedeal.in${rawMediaUrl}`
+        : rawMediaUrl;
+    const mediaType = body.mediaType ? String(body.mediaType).toUpperCase() : null;
+
     const campaign = await queryOne<any>(
       `INSERT INTO whatsapp_campaigns (
         code, name, description, campaign_type, sending_account, created_by,
         template_id, template_name, segment_id, audience_filters, variable_mapping,
         property_id, project_id, status, schedule_mode, scheduled_at, timezone,
-        daily_window_start, daily_window_end, total_recipients, eligible_recipients, excluded_recipients
+        daily_window_start, daily_window_end, total_recipients, eligible_recipients, excluded_recipients,
+        media_type, media_url
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
       RETURNING *;`,
       [
         code,
@@ -149,7 +157,9 @@ export async function POST(req: NextRequest) {
         body.dailyWindowEnd || '20:00',
         evaluation.totalMatched,
         evaluation.eligibleCount,
-        evaluation.excludedCount
+        evaluation.excludedCount,
+        mediaType,
+        normalizedMediaUrl
       ]
     );
 

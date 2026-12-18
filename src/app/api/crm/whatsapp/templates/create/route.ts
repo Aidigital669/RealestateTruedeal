@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const category = String(body.category || 'MARKETING').toUpperCase();
     const language = String(body.language || 'en').trim();
     const headerType = String(body.headerType || 'NONE').toUpperCase();
-    const headerText = body.headerText ? String(body.headerText).trim() : null;
+    const headerText = (body.headerText || body.headerMediaUrl) ? String(body.headerText || body.headerMediaUrl).trim() : null;
     const bodyText = String(body.bodyText || '').trim();
     const footerText = body.footerText ? String(body.footerText).trim() : null;
     const buttons: any[] = Array.isArray(body.buttons) ? body.buttons : [];
@@ -33,8 +33,14 @@ export async function POST(req: NextRequest) {
     }
 
     const components: any[] = [];
-    if (headerType !== 'NONE' && headerText) {
-      components.push({ type: 'HEADER', format: headerType, text: headerText });
+    if (headerType === 'TEXT' && headerText) {
+      components.push({ type: 'HEADER', format: 'TEXT', text: headerText });
+    } else if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType)) {
+      const mediaHeader: any = { type: 'HEADER', format: headerType };
+      if (body.headerHandle) {
+        mediaHeader.example = { header_handle: [String(body.headerHandle).trim()] };
+      }
+      components.push(mediaHeader);
     }
     components.push({ type: 'BODY', text: bodyText });
     if (footerText) {

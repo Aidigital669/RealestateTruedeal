@@ -95,7 +95,7 @@ export function CrmCampaignsTab() {
   const [newTplName, setNewTplName] = useState('');
   const [newTplCategory, setNewTplCategory] = useState<'MARKETING' | 'UTILITY' | 'AUTHENTICATION'>('MARKETING');
   const [newTplLanguage, setNewTplLanguage] = useState('en_US');
-  const [newTplHeaderType, setNewTplHeaderType] = useState<'NONE' | 'TEXT'>('NONE');
+  const [newTplHeaderType, setNewTplHeaderType] = useState<'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'>('NONE');
   const [newTplHeaderText, setNewTplHeaderText] = useState('');
   const [newTplBody, setNewTplBody] = useState(
     'Hello {{1}},\n\nWe have a new property opportunity in {{2}}.\n\nProperty: {{3}}\nConfiguration: {{4}}\nStarting Price: {{5}}\n\nWould you like to receive the property details or schedule a site visit?'
@@ -104,8 +104,11 @@ export function CrmCampaignsTab() {
   const [newTplButtonsText, setNewTplButtonsText] = useState('View Property, Schedule Site Visit, Talk to Sales Team');
   const [creatingTpl, setCreatingTpl] = useState(false);
 
-  // Step 4 Personalization & Property Inventory Link
+  // Step 4 Personalization, Media & Property Inventory Link
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>('');
+  const [campaignMediaType, setCampaignMediaType] = useState<'' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'>('');
+  const [campaignMediaUrl, setCampaignMediaUrl] = useState<string>('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [varMapping, setVarMapping] = useState<Record<string, string>>({
     '1': 'customer_name',
     '2': 'location',
@@ -350,6 +353,31 @@ export function CrmCampaignsTab() {
     return body.replace(/\{\{(\d+)\}\}/g, (_m: string, num: string) => vals[num] || `{{${num}}}`);
   };
 
+  const handleCampaignMediaUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploadingMedia(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('propertyId', 'campaign-media');
+      const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success && data.url) {
+        const absUrl = data.url.startsWith('/') ? `https://realestate.truedeal.in${data.url}` : data.url;
+        setCampaignMediaUrl(absUrl);
+        if (file.type.startsWith('video/')) setCampaignMediaType('VIDEO');
+        else if (file.type.startsWith('image/')) setCampaignMediaType('IMAGE');
+        else setCampaignMediaType('DOCUMENT');
+      } else {
+        alert(data.error || 'Media upload failed');
+      }
+    } catch {
+      alert('Network error while uploading media');
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
   const handleLaunchCampaign = async () => {
     if (!adminConfirmed || !name.trim()) return;
     setSubmitting(true);
@@ -373,6 +401,8 @@ export function CrmCampaignsTab() {
           audienceFilters: currentAudienceFilters,
           variableMapping: varMapping,
           propertyId: selectedPropertyId ? Number(selectedPropertyId) : null,
+          mediaType: campaignMediaType || null,
+          mediaUrl: campaignMediaUrl.trim() || null,
           scheduleMode,
           scheduledAt,
           timezone: 'Asia/Kolkata',
@@ -1023,11 +1053,23 @@ export function CrmCampaignsTab() {
                       >
                         <option value="NONE">No Header</option>
                         <option value="TEXT">Text Header</option>
+                        <option value="IMAGE">Photo Header (IMAGE)</option>
+                        <option value="VIDEO">Video Header (VIDEO)</option>
+                        <option value="DOCUMENT">Document Header (PDF)</option>
                       </select>
                       {newTplHeaderType === 'TEXT' && (
                         <input
                           type="text"
                           placeholder="Header text..."
+                          value={newTplHeaderText}
+                          onChange={(e) => setNewTplHeaderText(e.target.value)}
+                          className="sm:col-span-2 px-3 py-2 rounded-xl border border-zinc-200 bg-white"
+                        />
+                      )}
+                      {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(newTplHeaderType) && (
+                        <input
+                          type="url"
+                          placeholder={`Default ${newTplHeaderType.toLowerCase()} HTTPS URL (optional)...`}
                           value={newTplHeaderText}
                           onChange={(e) => setNewTplHeaderText(e.target.value)}
                           className="sm:col-span-2 px-3 py-2 rounded-xl border border-zinc-200 bg-white"
@@ -1117,10 +1159,59 @@ export function CrmCampaignsTab() {
                     ))}
                   </div>
 
+                  {/* Campaign Photo / Video Attachment */}
+                  <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
+                    <div className="font-bold text-zinc-900">Campaign Photo / Video Header (Optional)</div>
+                    <p className="text-[11px] text-zinc-500">
+                      Attach an image, video, or PDF brochure URL (or upload a file) for templates with an IMAGE / VIDEO / DOCUMENT header.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                      <select
+                        value={campaignMediaType}
+                        onChange={(e) => setCampaignMediaType(e.target.value as any)}
+                        className="px-3 py-2 rounded-xl border border-zinc-200 bg-white"
+                      >
+                        <option value="">No Media</option>
+                        <option value="IMAGE">Photo (IMAGE)</option>
+                        <option value="VIDEO">Video (VIDEO)</option>
+                        <option value="DOCUMENT">Document (PDF)</option>
+                      </select>
+                      <input
+                        type="url"
+                        placeholder="https://realestate.truedeal.in/uploads/..."
+                        value={campaignMediaUrl}
+                        onChange={(e) => setCampaignMediaUrl(e.target.value)}
+                        className="sm:col-span-2 px-3 py-2 rounded-xl border border-zinc-200 bg-white"
+                      />
+                      <label className="px-3 py-2 rounded-xl bg-zinc-900 text-white text-center font-bold cursor-pointer hover:bg-zinc-800">
+                        {uploadingMedia ? 'Uploading...' : 'Upload Photo / Video'}
+                        <input
+                          type="file"
+                          accept="image/*,video/mp4,video/quicktime,application/pdf"
+                          className="hidden"
+                          onChange={(e) => handleCampaignMediaUpload(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
                   <div className="p-4 rounded-2xl bg-[#EFEAE2] border border-zinc-200 space-y-2">
                     <div className="text-[10px] font-black uppercase text-zinc-500">Live WhatsApp Preview</div>
-                    <div className="bg-white rounded-2xl p-3.5 max-w-md shadow-2xs whitespace-pre-wrap text-xs text-zinc-900">
-                      {renderPreviewMessage(audienceEval?.previewEligible?.[0])}
+                    <div className="bg-white rounded-2xl p-3.5 max-w-md shadow-2xs space-y-2 text-xs text-zinc-900">
+                      {campaignMediaUrl && campaignMediaType === 'IMAGE' && (
+                        <img src={campaignMediaUrl} alt="Campaign attachment" className="w-full max-h-48 object-cover rounded-xl" />
+                      )}
+                      {campaignMediaUrl && campaignMediaType === 'VIDEO' && (
+                        <video src={campaignMediaUrl} controls className="w-full max-h-48 rounded-xl bg-black" />
+                      )}
+                      {campaignMediaUrl && campaignMediaType === 'DOCUMENT' && (
+                        <div className="px-3 py-2 rounded-xl bg-zinc-100 text-[11px] font-semibold text-zinc-700 truncate">
+                          Document: {campaignMediaUrl}
+                        </div>
+                      )}
+                      <div className="whitespace-pre-wrap">
+                        {renderPreviewMessage(audienceEval?.previewEligible?.[0])}
+                      </div>
                     </div>
                   </div>
                 </div>

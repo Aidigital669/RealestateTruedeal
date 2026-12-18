@@ -26,7 +26,8 @@ export async function POST(req: NextRequest) {
       const limit = Math.max(1, Math.min(Number(body.batchSize || 20), 50));
       const filterCampaignId = body.campaignId || body.campaign_id ? Number(body.campaignId || body.campaign_id) : null;
       const jobs = await query(
-        `SELECT j.*, c.status AS campaign_status, t.body_text, t.language
+        `SELECT j.*, c.status AS campaign_status, c.media_type AS campaign_media_type, c.media_url AS campaign_media_url,
+                t.body_text, t.language, t.header_type, t.header_content
          FROM whatsapp_message_jobs j
          JOIN whatsapp_campaigns c ON j.campaign_id = c.id
          LEFT JOIN whatsapp_templates t ON j.template_id = t.id

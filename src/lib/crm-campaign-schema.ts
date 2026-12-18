@@ -277,6 +277,12 @@ async function runSchemaMigration(): Promise<void> {
   await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS components JSONB DEFAULT '[]'::jsonb;`);
   await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS is_draft BOOLEAN DEFAULT FALSE;`);
 
+  // Extend whatsapp_campaigns & whatsapp_message_jobs for Photo / Video media headers
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS media_type VARCHAR(20);`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS media_url TEXT;`);
+  await query(`ALTER TABLE whatsapp_message_jobs ADD COLUMN IF NOT EXISTS media_type VARCHAR(20);`);
+  await query(`ALTER TABLE whatsapp_message_jobs ADD COLUMN IF NOT EXISTS media_url TEXT;`);
+
   // 13. whatsapp_contacts (Central Contact Management source of truth)
   await query(`
     CREATE TABLE IF NOT EXISTS whatsapp_contacts (
