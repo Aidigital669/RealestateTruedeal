@@ -88,7 +88,14 @@ export async function GET(req: NextRequest) {
       }
     );
 
-    return NextResponse.json({ success: true, stats, campaigns });
+    const [contactsCountRow, recentActivity] = await Promise.all([
+      queryOne<any>(`SELECT COUNT(*)::int AS total FROM whatsapp_contacts;`),
+      query<any>(`SELECT * FROM crm_activity_logs WHERE entity_type IN ('campaign', 'template', 'automation') ORDER BY created_at DESC LIMIT 15;`)
+    ]);
+    stats.totalContacts = contactsCountRow?.total ?? 0;
+    stats.totalClicks = campaigns.reduce((sum: number, c: any) => sum + Number(c.clicked_count || 0), 0);
+
+    return NextResponse.json({ success: true, stats, campaigns, recentActivity });
   } catch (error: any) {
     console.error('GET /api/crm/campaigns error:', error);
     return NextResponse.json(
@@ -127,19 +134,21 @@ export async function POST(req: NextRequest) {
 
     const campaign = await queryOne<any>(
       `INSERT INTO whatsapp_campaigns (
-        code, name, description, campaign_type, sending_account, created_by,
+        code, name, description, campaign_type, campaign_mode, sending_account, created_by,
         template_id, template_name, segment_id, audience_filters, variable_mapping,
         property_id, project_id, status, schedule_mode, scheduled_at, timezone,
         daily_window_start, daily_window_end, total_recipients, eligible_recipients, excluded_recipients,
-        media_type, media_url
+        media_type, media_url, tags, retry_enabled, max_retries, retry_interval_minutes,
+        reply_handling, opt_out_enabled, cta_tracking, utm_params, conversion_tracking, internal_notes
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35)
       RETURNING *;`,
       [
         code,
         name,
         body.description || null,
         body.campaignType || 'Property Promotion',
+        body.campaignMode || 'One-Time',
         body.sendingAccount || '+91 93730 20701',
         body.createdBy || 'CRM Admin',
         body.templateId ? Number(body.templateId) : null,
@@ -159,7 +168,17 @@ export async function POST(req: NextRequest) {
         evaluation.eligibleCount,
         evaluation.excludedCount,
         mediaType,
-        normalizedMediaUrl
+        normalizedMediaUrl,
+        JSON.stringify(Array.isArray(body.tags) ? body.tags : []),
+        body.retryEnabled !== false,
+        Number(body.maxRetries ?? 2),
+        Number(body.retryIntervalMinutes ?? 15),
+        body.replyHandling || 'assign_to_owner',
+        body.optOutEnabled !== false,
+        body.ctaTracking !== false,
+        JSON.stringify(body.utmParams || {}),
+        body.conversionTracking !== false,
+        body.internalNotes || null
       ]
     );
 

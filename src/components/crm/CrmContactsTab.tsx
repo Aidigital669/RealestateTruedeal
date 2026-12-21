@@ -34,8 +34,8 @@ interface CrmContactsTabProps {
 }
 
 const TARGET_FIELDS = [
-  { key: 'fullName', label: 'Full Name *' },
-  { key: 'whatsappNumber', label: 'WhatsApp Number *' },
+  { key: 'fullName', label: 'Full Name (Auto)' },
+  { key: 'whatsappNumber', label: 'Phone / WhatsApp (Auto)' },
   { key: 'email', label: 'Email' },
   { key: 'city', label: 'City' },
   { key: 'locality', label: 'Locality' },
@@ -93,6 +93,7 @@ export default function CrmContactsTab({ employees = [], onRefresh }: CrmContact
   const [importStep, setImportStep] = useState<'upload' | 'preview' | 'done' | 'history'>('upload');
   const [importFile, setImportFile] = useState<File | null>(null);
   const [fileHeaders, setFileHeaders] = useState<string[]>([]);
+  const [showColumnMapping, setShowColumnMapping] = useState(false);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const [importLoading, setImportLoading] = useState(false);
   const [previewData, setPreviewData] = useState<any>(null);
@@ -655,16 +656,15 @@ export default function CrmContactsTab({ employees = [], onRefresh }: CrmContact
             </div>
             <form onSubmit={handleSaveManualContact} className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-sm">
               <div>
-                <label className="font-medium text-zinc-700">Full Name *</label>
+                <label className="font-medium text-zinc-700">Full Name (Optional)</label>
                 <input
-                  required
                   value={manualForm.fullName}
                   onChange={(e) => setManualForm({ ...manualForm, fullName: e.target.value })}
                   className="w-full mt-1 px-3 py-2 rounded-xl border border-zinc-200"
                 />
               </div>
               <div>
-                <label className="font-medium text-zinc-700">WhatsApp Number *</label>
+                <label className="font-medium text-zinc-700">WhatsApp Number / Number *</label>
                 <input
                   required
                   placeholder="+91 98200 00000"
@@ -899,35 +899,50 @@ export default function CrmContactsTab({ employees = [], onRefresh }: CrmContact
                   </p>
                 </div>
 
-                {fileHeaders.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-sm font-semibold text-zinc-800">Column Mapping</div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto p-3 rounded-xl bg-zinc-50 border border-zinc-200">
-                      {TARGET_FIELDS.map((f) => (
-                        <div key={f.key} className="text-xs">
-                          <label className="font-medium text-zinc-700 block mb-1">{f.label}</label>
-                          <select
-                            value={columnMapping[f.key] || ''}
-                            onChange={(e) => setColumnMapping({ ...columnMapping, [f.key]: e.target.value })}
-                            className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 bg-white"
-                          >
-                            <option value="">— Skip / Auto —</option>
-                            {fileHeaders.map((h) => (
-                              <option key={h} value={h}>
-                                {h}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ))}
+                {importFile && (
+                  <div className="space-y-3">
+                    <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="text-emerald-900">
+                        <strong>{importFile.name}</strong> ready ({fileHeaders.length} columns detected). Any column layout is accepted automatically — no fixed fields required.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowColumnMapping((v) => !v)}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-semibold cursor-pointer"
+                      >
+                        {showColumnMapping ? 'Hide Column Mapping' : 'Customize Mapping (Optional)'}
+                      </button>
                     </div>
-                    <div className="flex justify-end pt-2">
+
+                    {showColumnMapping && fileHeaders.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                        {TARGET_FIELDS.map((f) => (
+                          <div key={f.key} className="text-xs">
+                            <label className="font-medium text-zinc-700 block mb-1">{f.label}</label>
+                            <select
+                              value={columnMapping[f.key] || ''}
+                              onChange={(e) => setColumnMapping({ ...columnMapping, [f.key]: e.target.value })}
+                              className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 bg-white"
+                            >
+                              <option value="">— Skip / Auto —</option>
+                              {fileHeaders.map((h) => (
+                                <option key={h} value={h}>
+                                  {h}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
                       <button
                         onClick={runImportPreview}
                         disabled={importLoading}
-                        className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
                       >
-                        {importLoading ? 'Validating...' : 'Validate & Preview Import'}
+                        {importLoading ? 'Validating...' : 'Auto-Detect & Preview Import'}
                       </button>
                     </div>
                   </div>

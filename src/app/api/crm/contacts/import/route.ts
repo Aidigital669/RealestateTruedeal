@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
     const mode = String(formData.get('mode') || 'preview');
     const file = formData.get('file') as File | null;
-    const mappingRaw = String(formData.get('mapping') || '{}');
+    const mappingRaw = String(formData.get('columnMapping') || formData.get('mapping') || '{}');
     const importedBy = String(formData.get('importedBy') || 'CRM Admin');
     let mapping: Record<string, string> = {};
     try {
@@ -85,7 +85,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Spreadsheet contains no worksheets.' }, { status: 400 });
     }
 
-    const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet], { defval: '' });
+    const matrix = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets[firstSheet], { header: 1, defval: '' });
+    const firstRowHasPhone =
+      Array.isArray(matrix[0]) &&
+      matrix[0].some((cell) => isValidE164Phone(toE164Phone(String(cell ?? '').trim())));
+
+    let rawRows: Record<string, any>[];
+    if (firstRowHasPhone) {
+      // Headerless spreadsheet (e.g. single column of phone numbers starting at row 1)
+      rawRows = matrix
+        .filter((row) => Array.isArray(row) && row.some((c) => String(c ?? '').trim() !== ''))
+        .map((row) => {
+          const obj: Record<string, any> = {};
+          row.forEach((cell, idx) => {
+            obj[`Column_${idx + 1}`] = cell;
+          });
+          return obj;
+        });
+    } else {
+      rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet], { defval: '' });
+    }
     const headers = rawRows.length > 0 ? Object.keys(rawRows[0]) : [];
 
     // Load existing E.164 phone numbers for preview & dedup
@@ -107,17 +126,53 @@ export async function POST(req: NextRequest) {
 
     for (let i = 0; i < rawRows.length; i++) {
       const r = rawRows[i];
-      const fullName = String(getMappedVal(r, mapping, 'fullName', ['fullname', 'name', 'customername', 'contactname']) || '').trim();
-      const rawPhone = String(getMappedVal(r, mapping, 'whatsappNumber', ['whatsappnumber', 'whatsapp', 'phone', 'mobile', 'mobilenumber', 'phonenumber']) || '').trim();
+      let rawPhone = String(
+        getMappedVal(r, mapping, 'whatsappNumber', [
+          'whatsappnumber', 'whatsapp', 'phone', 'mobile', 'mobilenumber', 'phonenumber',
+          'contact', 'contactnumber', 'contactno', 'mob', 'ph', 'number', 'numbers', 'tel', 'cell'
+        ]) || ''
+      ).trim();
+
+      // Flexible fallback: scan all cells in row for any valid phone number if header wasn't standard
+      if (!rawPhone || !isValidE164Phone(toE164Phone(rawPhone))) {
+        for (const val of Object.values(r)) {
+          const cand = String(val ?? '').trim();
+          if (cand && isValidE164Phone(toE164Phone(cand))) {
+            rawPhone = cand;
+            break;
+          }
+        }
+      }
+
       const e164 = toE164Phone(rawPhone);
+
+      let fullName = String(
+        getMappedVal(r, mapping, 'fullName', [
+          'fullname', 'name', 'customername', 'contactname', 'customer', 'client', 'buyer', 'lead', 'person', 'firstname'
+        ]) || ''
+      ).trim();
+
+      // Flexible fallback: use first non-empty text cell that isn't the phone or email; otherwise keep blank ("")
+      if (!fullName) {
+        for (const [k, val] of Object.entries(r)) {
+          const s = String(val ?? '').trim();
+          if (!s || s === rawPhone || s.includes('@')) continue;
+          if (/^\+?[\d\s\-()]{7,}$/.test(s)) continue;
+          if (!k.toLowerCase().includes('consent')) {
+            fullName = s;
+            break;
+          }
+        }
+      }
+
       const consentFlag = parseConsentFlag(getMappedVal(r, mapping, 'marketingConsent', ['marketingconsent', 'consent', 'optin', 'permission']));
 
       let status: 'new' | 'update' | 'invalid' | 'duplicate' | 'missing' = 'new';
       let errorMsg = '';
 
-      if (!fullName || !rawPhone) {
+      if (!rawPhone) {
         status = 'missing';
-        errorMsg = !fullName ? 'Missing Full Name' : 'Missing WhatsApp Number';
+        errorMsg = 'Missing Phone / WhatsApp Number';
         missingMandatory++;
       } else if (!isValidE164Phone(e164)) {
         status = 'invalid';
@@ -216,22 +271,29 @@ export async function POST(req: NextRequest) {
 
       try {
         const r = item.raw;
+        const baseNotes = getMappedVal(r, mapping, 'notes', ['notes', 'remarks', 'comment', 'comments']);
+        const extraFields = Object.entries(r)
+          .filter(([k, v]) => String(v ?? '').trim() !== '' && !/^(full\s*name|name|whatsapp|phone|mobile|email|city|locality|tags?)$/i.test(k.trim()))
+          .map(([k, v]) => `${k}: ${String(v).trim()}`)
+          .slice(0, 12);
+        const combinedNotes = [baseNotes, extraFields.length ? extraFields.join(' | ') : null].filter(Boolean).join('\n');
+
         const res = await upsertWhatsAppContact({
           fullName: item.fullName,
           whatsappNumber: item.normalizedPhone,
-          email: getMappedVal(r, mapping, 'email', ['email', 'emailaddress']),
-          city: getMappedVal(r, mapping, 'city', ['city']),
-          locality: getMappedVal(r, mapping, 'locality', ['locality', 'area', 'location']),
-          propertyType: getMappedVal(r, mapping, 'propertyType', ['propertytype', 'configuration', 'bhk']),
+          email: getMappedVal(r, mapping, 'email', ['email', 'emailaddress', 'mail']),
+          city: getMappedVal(r, mapping, 'city', ['city', 'location', 'district']),
+          locality: getMappedVal(r, mapping, 'locality', ['locality', 'area', 'sector']),
+          propertyType: getMappedVal(r, mapping, 'propertyType', ['propertytype', 'configuration', 'bhk', 'type']),
           propertyPurpose: getMappedVal(r, mapping, 'propertyPurpose', ['propertypurpose', 'purpose']),
           transactionType: getMappedVal(r, mapping, 'transactionType', ['transactiontype', 'leasesale']),
           budgetMin: getMappedVal(r, mapping, 'budgetMin', ['budgetmin', 'minbudget']),
-          budgetMax: getMappedVal(r, mapping, 'budgetMax', ['budgetmax', 'maxbudget']),
+          budgetMax: getMappedVal(r, mapping, 'budgetMax', ['budgetmax', 'maxbudget', 'budget']),
           projectInterest: getMappedVal(r, mapping, 'projectInterest', ['projectinterest', 'project', 'propertyinterest']),
           leadSource: getMappedVal(r, mapping, 'leadSource', ['leadsource', 'source']) || 'Excel Import',
           leadStatus: getMappedVal(r, mapping, 'leadStatus', ['leadstatus', 'status']) || 'New',
           assignedEmployee: getMappedVal(r, mapping, 'assignedEmployee', ['assignedemployee', 'employee', 'assignedto']),
-          notes: getMappedVal(r, mapping, 'notes', ['notes', 'remarks']),
+          notes: combinedNotes || null,
           tags: getMappedVal(r, mapping, 'tags', ['tags', 'tag']),
           // Never auto-subscribe opted-out or unconsented numbers during Excel import
           marketingConsent: item.marketingConsent,

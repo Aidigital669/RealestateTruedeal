@@ -277,11 +277,60 @@ async function runSchemaMigration(): Promise<void> {
   await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS components JSONB DEFAULT '[]'::jsonb;`);
   await query(`ALTER TABLE whatsapp_templates ADD COLUMN IF NOT EXISTS is_draft BOOLEAN DEFAULT FALSE;`);
 
-  // Extend whatsapp_campaigns & whatsapp_message_jobs for Photo / Video media headers
+  // Extend whatsapp_campaigns & whatsapp_message_jobs for Photo / Video media headers & Interakt-style settings
   await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS media_type VARCHAR(20);`);
   await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS media_url TEXT;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS campaign_mode VARCHAR(30) DEFAULT 'One-Time';`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS tags JSONB DEFAULT '[]'::jsonb;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS retry_enabled BOOLEAN DEFAULT TRUE;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS max_retries INTEGER DEFAULT 2;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS retry_interval_minutes INTEGER DEFAULT 15;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS reply_handling VARCHAR(60) DEFAULT 'assign_to_owner';`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS opt_out_enabled BOOLEAN DEFAULT TRUE;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS cta_tracking BOOLEAN DEFAULT TRUE;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS utm_params JSONB DEFAULT '{}'::jsonb;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS conversion_tracking BOOLEAN DEFAULT TRUE;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS internal_notes TEXT;`);
+  await query(`ALTER TABLE whatsapp_campaigns ADD COLUMN IF NOT EXISTS clicked_count INTEGER DEFAULT 0;`);
+  await query(`ALTER TABLE whatsapp_campaign_recipients ADD COLUMN IF NOT EXISTS clicked BOOLEAN DEFAULT FALSE;`);
+  await query(`ALTER TABLE whatsapp_campaign_recipients ADD COLUMN IF NOT EXISTS clicked_at TIMESTAMPTZ;`);
   await query(`ALTER TABLE whatsapp_message_jobs ADD COLUMN IF NOT EXISTS media_type VARCHAR(20);`);
   await query(`ALTER TABLE whatsapp_message_jobs ADD COLUMN IF NOT EXISTS media_url TEXT;`);
+
+  // 18. whatsapp_automations (Event-triggered WhatsApp campaigns)
+  await query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_automations (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(160) NOT NULL,
+      trigger_event VARCHAR(80) NOT NULL,
+      conditions JSONB DEFAULT '{}'::jsonb,
+      template_id INTEGER REFERENCES whatsapp_templates(id) ON DELETE SET NULL,
+      template_name VARCHAR(140),
+      recipient_type VARCHAR(60) DEFAULT 'lead_contact',
+      delay_minutes INTEGER DEFAULT 0,
+      status VARCHAR(30) DEFAULT 'Paused',
+      execution_count INTEGER DEFAULT 0,
+      last_run_at TIMESTAMPTZ,
+      last_error TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  // 19. whatsapp_campaign_settings (Non-secret platform preferences)
+  await query(`
+    CREATE TABLE IF NOT EXISTS whatsapp_campaign_settings (
+      id INTEGER PRIMARY KEY DEFAULT 1,
+      default_country_code VARCHAR(10) DEFAULT '+91',
+      timezone VARCHAR(60) DEFAULT 'Asia/Kolkata',
+      default_retry_enabled BOOLEAN DEFAULT TRUE,
+      default_max_retries INTEGER DEFAULT 2,
+      default_retry_interval_minutes INTEGER DEFAULT 15,
+      permissions JSONB DEFAULT '{"allowBulkSend":true,"requireApproval":true}'::jsonb,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+  await query(`INSERT INTO whatsapp_campaign_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;`);
 
   // 13. whatsapp_contacts (Central Contact Management source of truth)
   await query(`

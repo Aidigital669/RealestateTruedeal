@@ -137,7 +137,9 @@ export async function POST(req: NextRequest) {
       body.property ||
       body.interest ||
       body.subject ||
-      "Opus 1 Profile"
+      body.configuration ||
+      body.propertyType ||
+      "General Property Enquiry"
     ).trim();
 
     const bhk = (

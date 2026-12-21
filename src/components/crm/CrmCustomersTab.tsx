@@ -902,13 +902,13 @@ export function CrmCustomersTab() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        onClick={() => showToast(`Calling ${selectedCustomerForDossier.advisor}...`)}
+                      <a
+                        href="tel:+919373020701"
                         className="py-2 px-3 bg-zinc-800 hover:bg-zinc-700 text-white font-bold rounded-xl text-center flex items-center justify-center gap-1.5 transition cursor-pointer"
                       >
                         <Phone className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Call Advisor</span>
-                      </button>
+                      </a>
                       <button
                         onClick={() => {
                           const text = `Namaste ${selectedCustomerForDossier.advisor}, this is regarding portfolio for ${selectedCustomerForDossier.name} (${selectedCustomerForDossier.code}).`;

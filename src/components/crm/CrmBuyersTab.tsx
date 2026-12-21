@@ -732,9 +732,9 @@ export function CrmBuyersTab({
                           <Copy className="w-3 h-3" />
                         </button>
                         <a
-                          href={`tel:${buyer.phone}`}
+                          href={`tel:${String(buyer.phone || '').replace(/[^+\d]/g, '')}`}
                           onClick={(e) => e.stopPropagation()}
-                          title="Call Buyer"
+                          title="Open in Mobile Dialer"
                           className="p-1 text-zinc-400 hover:text-emerald-600 transition cursor-pointer"
                         >
                           <Phone className="w-3 h-3" />

@@ -290,7 +290,7 @@ export async function evaluateAudience(filters: AudienceFilters = {}): Promise<{
       exclusionReason = `Suppressed: ${suppressReason || 'Suppression list'}`;
     } else if (excludeOptedOut && (l.opted_out || pref?.opted_out)) {
       exclusionReason = 'Customer opted out (STOP)';
-    } else if (excludeNoConsent && ((l._fromContacts && !l.marketing_consent) || (pref && !pref.marketing_opt_in))) {
+    } else if (excludeNoConsent && (l._fromContacts ? !l.marketing_consent : (pref && !pref.marketing_opt_in))) {
       exclusionReason = 'No promotional marketing consent';
     }
 

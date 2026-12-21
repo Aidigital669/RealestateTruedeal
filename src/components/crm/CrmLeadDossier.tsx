@@ -203,13 +203,13 @@ export function CrmLeadDossier({
 
         {/* Action icons on top right */}
         <div className="flex items-center gap-2 self-start md:self-center">
-          <button
-            onClick={() => showToast(`Initiating direct call to ${lead.phone}...`)}
-            title="Call Lead"
+          <a
+            href={`tel:${String(lead.phone || '').replace(/[^+\d]/g, '')}`}
+            title="Open in Mobile Dialer"
             className="w-8 h-8 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white flex items-center justify-center transition shadow-2xs cursor-pointer"
           >
             <Phone className="w-4 h-4 text-emerald-400" />
-          </button>
+          </a>
           <button
             onClick={() => handleSendWhatsAppPitch('ANV Heights Sky Suite', '₹1.85 Cr')}
             title="Send WhatsApp Pitch"

@@ -360,13 +360,14 @@ export function CrmLeadsTable({
                   {/* Quick Actions */}
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => showNotice(`Initiating direct outbound call to ${lead.name} (${lead.phone})...`)}
-                        title="Call Lead"
+                      <a
+                        href={`tel:${String(lead.phone || '').replace(/[^+\d]/g, '')}`}
+                        onClick={(e) => e.stopPropagation()}
+                        title="Open in Mobile Dialer"
                         className="p-1.5 rounded-lg border border-zinc-200 hover:border-emerald-300 hover:bg-emerald-50 text-zinc-600 hover:text-emerald-700 transition cursor-pointer"
                       >
                         <Phone className="w-3.5 h-3.5" />
-                      </button>
+                      </a>
                       <button
                         onClick={() => showNotice(`Opening WhatsApp chat link for ${lead.name}...`)}
                         title="Send WhatsApp"

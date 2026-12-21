@@ -54,6 +54,20 @@ export async function POST(req: NextRequest) {
         )
       });
     }
+    if (Array.isArray(body.carouselCards) && body.carouselCards.length > 0) {
+      components.push({
+        type: 'CAROUSEL',
+        cards: body.carouselCards.slice(0, 10).map((card: any) => ({
+          components: [
+            { type: 'HEADER', format: String(card.mediaType || 'IMAGE').toUpperCase() },
+            { type: 'BODY', text: String(card.bodyText || '').trim() },
+            ...(Array.isArray(card.buttons) && card.buttons.length > 0
+              ? [{ type: 'BUTTONS', buttons: card.buttons.slice(0, 2) }]
+              : [])
+          ]
+        }))
+      });
+    }
 
     const vars = extractVariables(bodyText);
     let providerTemplateId = `draft_${rawName}_${language}_${Date.now()}`;
