@@ -1370,9 +1370,9 @@ export function CampaignWizardModal({
           </div>
           <WhatsAppMobilePreview
             headerType={selectedTemplate?.header_type || newTplHeaderType}
-            headerContent={selectedTemplate?.header_content || newTplHeaderText}
+            headerContent={selectedTemplate?.header_text || newTplHeaderText}
             mediaType={mediaType || selectedTemplate?.header_type || newTplHeaderType}
-            mediaUrl={mediaUrl || selectedTemplate?.header_content || newTplHeaderText}
+            mediaUrl={mediaUrl || selectedTemplate?.header_text || newTplHeaderText}
             bodyText={previewBody}
             footerText={selectedTemplate?.footer_text || newTplFooter}
             buttons={selectedTemplate?.buttons || newTplButtons.split(',').map((b) => b.trim()).filter(Boolean)}

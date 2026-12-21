@@ -114,7 +114,7 @@ export async function enqueueCampaignJobs(campaignId: number): Promise<{
   const rawJobMediaUrl =
     campaign.media_url ||
     (tplRow && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(tplRow.header_type || '').toUpperCase())
-      ? tplRow.header_content
+      ? tplRow.header_text
       : null);
   const effectiveMediaUrl =
     rawJobMediaUrl && String(rawJobMediaUrl).startsWith('/')
