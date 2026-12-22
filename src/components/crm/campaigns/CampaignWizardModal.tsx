@@ -4,12 +4,12 @@ import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   X,
-  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ChevronLeft,
   Sparkles,
   Megaphone,
   Zap,
-  Code2,
   Check,
   Upload,
   ShieldCheck,
@@ -19,34 +19,13 @@ import {
   Image as ImageIcon,
   Video,
   FileText,
-  Trash2
+  Trash2,
+  RefreshCw,
+  LayoutTemplate,
+  Wrench
 } from 'lucide-react';
 import { WhatsAppMobilePreview } from './WhatsAppMobilePreview';
 import { CampaignStatusBadge } from './CampaignStatusBadge';
-
-const CAMPAIGN_CATEGORIES = [
-  'New Project Launch',
-  'Property Promotion',
-  'Residential Property Campaign',
-  'Commercial Property Campaign',
-  'Location-Based Campaign',
-  'Open House Invitation',
-  'Site Visit Invitation',
-  'Follow-up Campaign',
-  'Lead Re-engagement',
-  'General Marketing'
-];
-
-const STEPS = [
-  { id: 1, label: 'Campaign Type' },
-  { id: 2, label: 'Basic Details' },
-  { id: 3, label: 'Template' },
-  { id: 4, label: 'Variables & Media' },
-  { id: 5, label: 'Audience' },
-  { id: 6, label: 'Schedule' },
-  { id: 7, label: 'Advanced' },
-  { id: 8, label: 'Review & Launch' }
-];
 
 interface CampaignWizardModalProps {
   open: boolean;
@@ -69,39 +48,31 @@ export function CampaignWizardModal({
   onRefreshAll,
   onToast
 }: CampaignWizardModalProps) {
-  const [step, setStep] = useState(1);
+  // 'entry' = Interakt Pre-Builder Modal ("Create Campaign Image & Content")
+  // 'builder' = Interakt Accordion Campaign Builder
+  const [viewMode, setViewMode] = useState<'entry' | 'builder'>('entry');
+  const [openSection, setOpenSection] = useState<number>(1);
+  const [selectTplModalOpen, setSelectTplModalOpen] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  // Step 1: Type
+  // Entry AI Prompt
+  const [aiIdea, setAiIdea] = useState('');
+  const [aiGenerating, setAiGenerating] = useState(false);
+
+  // Top Bar Campaign Name
+  const [name, setName] = useState('');
+  const [campaignType, setCampaignType] = useState('Property Promotion');
+
+  // Section 1: Campaign Type
   const [campaignMode, setCampaignMode] = useState<'One-Time' | 'Ongoing' | 'API'>('One-Time');
 
-  // Step 2: Basic Details
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [campaignType, setCampaignType] = useState('Property Promotion');
-  const [tagsText, setTagsText] = useState('');
-
-  // Step 3: Template
-  const [tplMode, setTplMode] = useState<'existing' | 'create' | 'ai'>('existing');
+  // Section 2: Template + Variables + Media
   const [tplSearch, setTplSearch] = useState('');
-  const [tplCatFilter, setTplCatFilter] = useState('ALL');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [newTplName, setNewTplName] = useState('');
-  const [newTplCat, setNewTplCat] = useState<'MARKETING' | 'UTILITY' | 'AUTHENTICATION'>('MARKETING');
-  const [newTplLang, setNewTplLang] = useState('en_US');
-  const [newTplHeaderType, setNewTplHeaderType] = useState<'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'>('NONE');
-  const [newTplHeaderText, setNewTplHeaderText] = useState('');
-  const [newTplBody, setNewTplBody] = useState(
-    'Hello {{1}},\n\nExplore {{2}} in {{3}}.\n\nType: {{4}}\nBudget: {{5}}\nAdvisor: {{6}}\n\nReply to schedule a private site visit.'
-  );
-  const [newTplFooter, setNewTplFooter] = useState('TrueDeal Realty • Reply STOP to opt out');
-  const [newTplButtons, setNewTplButtons] = useState('View Property, Schedule Site Visit');
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
-  const [creatingTpl, setCreatingTpl] = useState(false);
-
-  // Step 4: Variables & Media
+  const [previewModalTplId, setPreviewModalTplId] = useState<string>('');
+  const [syncingTpls, setSyncingTpls] = useState(false);
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
   const [mediaType, setMediaType] = useState<'' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'>('');
   const [mediaUrl, setMediaUrl] = useState('');
@@ -119,10 +90,10 @@ export function CampaignWizardModal({
     '6': { source: 'employee', field: 'assigned_employee', fixedText: '', fallback: 'TrueDeal Desk' }
   });
 
-  // Step 5: Audience
-  const [audienceMethod, setAudienceMethod] = useState<'filters' | 'manual' | 'segment' | 'csv'>('filters');
+  // Section 3: Audience
+  const [audienceMethod, setAudienceMethod] = useState<'csv' | 'manual' | 'segment' | 'filters'>('filters');
   const [selectedContactIds, setSelectedContactIds] = useState<number[]>([]);
-  const [excludedContactIds, setExcludedContactIds] = useState<number[]>([]);
+  const [excludedContactIds] = useState<number[]>([]);
   const [contactSearch, setContactSearch] = useState('');
   const [selectedSegmentId, setSelectedSegmentId] = useState('');
   const [manualPhonesText, setManualPhonesText] = useState('');
@@ -139,31 +110,33 @@ export function CampaignWizardModal({
   const [audienceEval, setAudienceEval] = useState<any>(null);
   const [evaluating, setEvaluating] = useState(false);
 
-  // Step 6: Schedule
+  // Section 4: Schedule
   const [scheduleMode, setScheduleMode] = useState<'now' | 'schedule'>('now');
   const [schedDate, setSchedDate] = useState('');
   const [schedTime, setSchedTime] = useState('10:30');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
 
-  // Step 7: Advanced
+  // Section 5-8: Advanced Settings (Recommended)
+  const [replyHandling, setReplyHandling] = useState('assign_to_owner');
+  const [optOutEnabled, setOptOutEnabled] = useState(true);
   const [retryEnabled, setRetryEnabled] = useState(true);
   const [maxRetries, setMaxRetries] = useState(2);
   const [retryInterval, setRetryInterval] = useState(15);
-  const [replyHandling, setReplyHandling] = useState('assign_to_owner');
-  const [optOutEnabled, setOptOutEnabled] = useState(true);
   const [ctaTracking, setCtaTracking] = useState(true);
   const [utmSource, setUtmSource] = useState('whatsapp_campaign');
   const [utmMedium, setUtmMedium] = useState('whatsapp');
   const [conversionTracking, setConversionTracking] = useState(true);
+  const [fallbackChannel, setFallbackChannel] = useState('none');
   const [internalNotes, setInternalNotes] = useState('');
-
-  // Step 8: Test Message
-  const [testPhone, setTestPhone] = useState('+919373020701');
-  const [sendingTest, setSendingTest] = useState(false);
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => String(t.id) === String(selectedTemplateId)) || null,
     [templates, selectedTemplateId]
+  );
+
+  const modalPreviewTemplate = useMemo(
+    () => templates.find((t) => String(t.id) === String(previewModalTplId)) || null,
+    [templates, previewModalTplId]
   );
 
   const selectedProperty = useMemo(
@@ -172,12 +145,12 @@ export function CampaignWizardModal({
   );
 
   const filteredTemplates = useMemo(() => {
+    const q = tplSearch.trim().toLowerCase();
     return templates.filter((t) => {
-      const catOk = tplCatFilter === 'ALL' || String(t.category || '').toUpperCase() === tplCatFilter;
-      const qOk = !tplSearch.trim() || String(t.name || '').toLowerCase().includes(tplSearch.toLowerCase());
-      return catOk && qOk;
+      if (!q) return true;
+      return String(t.name || '').toLowerCase().includes(q) || String(t.category || '').toLowerCase().includes(q);
     });
-  }, [templates, tplCatFilter, tplSearch]);
+  }, [templates, tplSearch]);
 
   const filteredContactsList = useMemo(() => {
     const q = contactSearch.trim().toLowerCase();
@@ -193,7 +166,8 @@ export function CampaignWizardModal({
   }, [contacts, contactSearch]);
 
   const previewBody = useMemo(() => {
-    const raw = selectedTemplate?.body_text || newTplBody;
+    const raw = selectedTemplate?.body_text || '';
+    if (!raw) return '';
     const sampleContact = audienceEval?.previewEligible?.[0];
     const samples: Record<string, string> = {
       customer_name: sampleContact?.name || 'Rahul Mehta',
@@ -210,72 +184,59 @@ export function CampaignWizardModal({
       if (cfg.source === 'fixed') return cfg.fixedText || cfg.fallback || `{{${num}}}`;
       return samples[cfg.field] || cfg.fallback || `{{${num}}}`;
     });
-  }, [selectedTemplate, newTplBody, varConfig, selectedProperty, audienceEval]);
+  }, [selectedTemplate, varConfig, selectedProperty, audienceEval]);
 
   if (!open) return null;
 
-  const handleAiGenerate = async () => {
-    setAiLoading(true);
+  const handleClose = () => {
+    setViewMode('entry');
+    setOpenSection(1);
+    onClose();
+  };
+
+  const handleGenerateCampaignAi = async () => {
+    if (!aiIdea.trim()) {
+      onToast('Describe your campaign idea first', 'err');
+      return;
+    }
+    setAiGenerating(true);
     try {
       const res = await fetch('/api/crm/whatsapp/templates/ai-generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt, category: newTplCat })
+        body: JSON.stringify({ prompt: aiIdea.trim(), category: 'MARKETING' })
       });
-      const data = await res.json();
-      if (data.success && data.draft) {
-        setNewTplName(data.draft.name || '');
-        setNewTplHeaderType(data.draft.headerText ? 'TEXT' : 'NONE');
-        setNewTplHeaderText(data.draft.headerText || '');
-        setNewTplBody(data.draft.bodyText || '');
-        setNewTplFooter(data.draft.footerText || '');
-        setNewTplButtons(Array.isArray(data.draft.buttons) ? data.draft.buttons.join(', ') : '');
-        onToast(data.aiPowered ? 'AI template generated' : 'Template draft generated');
+      const d = await res.json();
+      if (d.success && d.draft) {
+        setName(d.draft.name?.replace(/_/g, ' ') || aiIdea.trim().slice(0, 40));
+        setInternalNotes(`AI Idea: ${aiIdea.trim()}\nSuggested Copy:\n${d.draft.bodyText || ''}`);
+        setViewMode('builder');
+        setOpenSection(2);
+        setSelectTplModalOpen(true);
+        onToast('Campaign initialized! Choose an approved template to send.');
       }
     } finally {
-      setAiLoading(false);
+      setAiGenerating(false);
     }
   };
 
-  const handleCreateTemplate = async (submitToMeta: boolean) => {
-    if (!newTplName.trim() || !newTplBody.trim()) return;
-    setCreatingTpl(true);
+  const handleSyncTemplates = async () => {
+    setSyncingTpls(true);
     try {
-      const buttons = newTplButtons
-        .split(',')
-        .map((b) => b.trim())
-        .filter(Boolean)
-        .map((text) => ({ type: 'QUICK_REPLY', text }));
-      const res = await fetch('/api/crm/whatsapp/templates/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newTplName.trim().toLowerCase().replace(/\s+/g, '_'),
-          category: newTplCat,
-          language: newTplLang,
-          headerType: newTplHeaderType,
-          headerText: newTplHeaderText.trim() || undefined,
-          bodyText: newTplBody.trim(),
-          footerText: newTplFooter.trim() || undefined,
-          buttons,
-          submitToMeta
-        })
-      });
-      const data = await res.json();
-      if (data.success && data.template) {
+      const res = await fetch('/api/crm/whatsapp/templates/sync', { method: 'POST' });
+      const d = await res.json();
+      if (d.success) {
         await onRefreshAll();
-        setSelectedTemplateId(String(data.template.id));
-        setTplMode('existing');
-        onToast(`Template ${submitToMeta ? 'submitted to Meta' : 'saved as Draft'}`);
+        onToast(`Refreshed ${d.syncedCount} templates from Meta`);
       } else {
-        onToast(data.error || 'Template creation failed', 'err');
+        onToast(d.error || 'Refresh failed', 'err');
       }
     } finally {
-      setCreatingTpl(false);
+      setSyncingTpls(false);
     }
   };
 
-  const handleUploadMedia = async (file: File | null, target: 'campaign' | 'template' = 'campaign') => {
+  const handleUploadMedia = async (file: File | null) => {
     if (!file) return;
     const isVideo = file.type.startsWith('video/');
     const isImage = file.type.startsWith('image/');
@@ -284,7 +245,6 @@ export function CampaignWizardModal({
       onToast(`File too large. Max ${isVideo ? '16 MB for video' : isImage ? '5 MB for image' : '25 MB for PDF'}.`, 'err');
       return;
     }
-
     setUploadingMedia(true);
     try {
       const fd = new FormData();
@@ -295,19 +255,13 @@ export function CampaignWizardModal({
       if (data.success && data.url) {
         const abs = data.url.startsWith('/') ? `https://realestate.truedeal.in${data.url}` : data.url;
         const detectedType = isVideo ? 'VIDEO' : isImage ? 'IMAGE' : 'DOCUMENT';
-        if (target === 'template') {
-          setNewTplHeaderType(detectedType);
-          setNewTplHeaderText(abs);
-        }
         setMediaType(detectedType);
         setMediaUrl(abs);
         setMediaFileName(file.name);
-        onToast(`${detectedType} uploaded (${(file.size / 1024 / 1024).toFixed(2)} MB)`);
+        onToast(`${detectedType} uploaded`);
       } else {
         onToast(data.error || 'Upload failed', 'err');
       }
-    } catch {
-      onToast('Network error during media upload', 'err');
     } finally {
       setUploadingMedia(false);
     }
@@ -363,10 +317,7 @@ export function CampaignWizardModal({
       const wb = XLSX.read(buf, { type: 'array' });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: '' });
-      const applyTags = audienceTagToApply
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+      const applyTags = audienceTagToApply.split(',').map((t) => t.trim()).filter(Boolean);
       const addedIds: number[] = [];
 
       for (const row of rows) {
@@ -375,7 +326,7 @@ export function CampaignWizardModal({
           const lk = k.toLowerCase().replace(/[^a-z0-9]/g, '');
           const s = String(v ?? '').trim();
           if (!s) continue;
-          if (['whatsappnumber', 'whatsapp', 'phone', 'phonenumber', 'mobile', 'mobilenumber', 'contact', 'contactno', 'mob', 'ph', 'number', 'tel'].includes(lk)) {
+          if (['whatsappnumber', 'whatsapp', 'phone', 'phonenumber', 'mobile', 'mobilenumber', 'contact', 'contactno', 'mob', 'ph', 'number', 'numbers', 'tel'].includes(lk)) {
             phone = s;
             break;
           }
@@ -402,27 +353,8 @@ export function CampaignWizardModal({
             break;
           }
         }
-        if (!fullName) {
-          for (const v of Object.values(row)) {
-            const s = String(v ?? '').trim();
-            if (!s || s === phone || s.includes('@') || /^\+?[\d\s\-()]{7,}$/.test(s)) continue;
-            fullName = s;
-            break;
-          }
-        }
-        if (!fullName) fullName = `Contact ${phone.replace(/\D/g, '').slice(-4)}`;
-
-        const rowTags = String(row['Tags'] || row['tags'] || '')
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean);
+        const rowTags = String(row['Tags'] || row['tags'] || '').split(',').map((t) => t.trim()).filter(Boolean);
         const mergedTags = Array.from(new Set([...rowTags, ...applyTags]));
-        const extraNotes = Object.entries(row)
-          .filter(([, v]) => String(v ?? '').trim() !== '')
-          .map(([k, v]) => `${k}: ${String(v).trim()}`)
-          .slice(0, 10)
-          .join(' | ');
-
         const r = await fetch('/api/crm/contacts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -430,9 +362,7 @@ export function CampaignWizardModal({
             fullName,
             whatsappNumber: phone,
             email: row['Email'] || row['email'] || undefined,
-            city: row['City'] || row['city'] || row['Location'] || undefined,
-            propertyType: row['Property Type'] || row['property_type'] || undefined,
-            notes: extraNotes || undefined,
+            city: row['City'] || row['city'] || undefined,
             tags: mergedTags,
             marketingConsent: true,
             consentSource: `Campaign CSV (${file.name})`
@@ -444,42 +374,23 @@ export function CampaignWizardModal({
 
       setSelectedContactIds((prev) => Array.from(new Set([...prev, ...addedIds])));
       await onRefreshAll();
-      onToast(`Imported & selected ${addedIds.length} contacts from ${file.name}`);
-    } catch {
-      onToast('Failed to parse CSV / Excel file', 'err');
+      onToast(`Imported & selected ${addedIds.length} contacts`);
     } finally {
       setUploadingCsv(false);
     }
   };
 
-  const handleDownloadSampleCsv = () => {
-    const csv = 'Full Name,WhatsApp Number,Email,City,Property Type,Tags\nRahul Mehta,+919822012345,rahul@example.com,Pune,3 BHK,Pune,VIP\n';
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'truedeal_campaign_contacts_sample.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleManualQuickImport = async () => {
-    const lines = manualPhonesText
-      .split(/[\n,;]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const lines = manualPhonesText.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
     if (!lines.length) return;
-    const applyTags = audienceTagToApply
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const applyTags = audienceTagToApply.split(',').map((t) => t.trim()).filter(Boolean);
     const addedIds: number[] = [];
     for (const ph of lines) {
       const r = await fetch('/api/crm/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: `Contact ${ph.slice(-4)}`,
+          fullName: '',
           whatsappNumber: ph,
           tags: applyTags,
           marketingConsent: true,
@@ -495,27 +406,8 @@ export function CampaignWizardModal({
     onToast(`Added & selected ${addedIds.length} contacts`);
   };
 
-  const handleSendTest = async () => {
-    if (!testPhone.trim()) return;
-    setSendingTest(true);
-    try {
-      const res = await fetch('/api/crm/whatsapp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: testPhone.trim(), message: previewBody })
-      });
-      const d = await res.json();
-      onToast(d.success ? `Test message sent to ${testPhone}` : d.error || 'Test send failed', d.success ? 'ok' : 'err');
-    } finally {
-      setSendingTest(false);
-    }
-  };
-
   const handleSaveOrLaunch = async (asDraft: boolean) => {
-    if (!name.trim()) {
-      onToast('Campaign name is required', 'err');
-      return;
-    }
+    const finalName = name.trim() || `WhatsApp Campaign ${new Date().toLocaleDateString()}`;
     if (scheduleMode === 'schedule' && !asDraft) {
       if (!schedDate) {
         onToast('Select a schedule date', 'err');
@@ -544,11 +436,9 @@ export function CampaignWizardModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
-          description,
+          name: finalName,
           campaignType,
           campaignMode,
-          tags: tagsText.split(',').map((t) => t.trim()).filter(Boolean),
           templateId: selectedTemplateId ? Number(selectedTemplateId) : null,
           templateName: selectedTemplate?.name || null,
           audienceFilters: buildAudienceFilters(),
@@ -567,7 +457,7 @@ export function CampaignWizardModal({
           ctaTracking,
           utmParams: { source: utmSource, medium: utmMedium },
           conversionTracking,
-          internalNotes
+          internalNotes: `${fallbackChannel !== 'none' ? `Fallback: ${fallbackChannel}\n` : ''}${internalNotes}`
         })
       });
       const createData = await createRes.json();
@@ -588,11 +478,10 @@ export function CampaignWizardModal({
       }
 
       setConfirmOpen(false);
-      onClose();
-      setStep(1);
+      handleClose();
       setName('');
       await onRefreshAll();
-      onToast(asDraft ? 'Campaign saved as Draft' : scheduleMode === 'schedule' ? 'Campaign scheduled' : 'Campaign launched');
+      onToast(asDraft ? 'Campaign saved as Draft' : scheduleMode === 'schedule' ? 'Campaign scheduled' : 'Campaign is Live!');
     } catch (err: any) {
       onToast(err?.message || 'Campaign action failed', 'err');
     } finally {
@@ -600,842 +489,797 @@ export function CampaignWizardModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 h-dvh w-screen bg-[#F8FAFC] flex flex-col overflow-hidden">
-      {/* Full-Screen Interakt-Style Top Bar */}
-      <div className="px-4 sm:px-6 py-3 border-b border-zinc-200 bg-white flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+  /* ============================================================================
+   * SCREEN 1: INTERAKT PRE-BUILDER LAUNCH MODAL ("Create Campaign Image & Content")
+   * ============================================================================ */
+  if (viewMode === 'entry') {
+    const ideaChips = [
+      'New Property Launch',
+      'Promotional Offer Alert',
+      'Site Visit Invitation',
+      'Open House Event',
+      'Feedback Request',
+      'Follow-up Reminder',
+      'Welcome Introduction'
+    ];
+
+    return (
+      <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative space-y-6">
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl border border-zinc-200 hover:bg-zinc-100 cursor-pointer shrink-0"
+            onClick={handleClose}
+            className="absolute right-5 top-5 p-2 rounded-full hover:bg-zinc-100 text-zinc-500 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="text-center space-y-1.5">
+            <div className="w-10 h-10 rounded-2xl bg-zinc-900 text-white flex items-center justify-center mx-auto mb-2">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-black text-zinc-950">Create Campaign Image &amp; Content</h3>
+            <p className="text-xs text-zinc-500">Describe your campaign idea &amp; AI will generate the content, or choose a template below</p>
+          </div>
+
+          <textarea
+            rows={3}
+            value={aiIdea}
+            onChange={(e) => setAiIdea(e.target.value)}
+            placeholder="e.g. Launching 3 BHK Luxury Residences in Baner starting ₹1.45 Cr with rooftop amenities..."
+            className="w-full px-4 py-3 rounded-2xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900"
+          />
+
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {ideaChips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => setAiIdea(chip)}
+                className="px-3 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[11px] font-semibold cursor-pointer transition"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex justify-center">
+            <button
+              type="button"
+              disabled={aiGenerating}
+              onClick={handleGenerateCampaignAi}
+              className="px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
+            >
+              {aiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              Generate Campaign with AI
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px] text-zinc-400 font-bold">
+            <div className="flex-1 h-px bg-zinc-200" />
+            <span>OR</span>
+            <div className="flex-1 h-px bg-zinc-200" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('builder');
+                setOpenSection(2);
+                setSelectTplModalOpen(true);
+              }}
+              className="p-4 rounded-2xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 flex items-center gap-3 text-left cursor-pointer transition"
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <LayoutTemplate className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-black text-zinc-950">Use Active Template</div>
+                <div className="text-[11px] text-zinc-500">Pick from approved templates</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('builder');
+                setOpenSection(1);
+              }}
+              className="p-4 rounded-2xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 flex items-center gap-3 text-left cursor-pointer transition"
+            >
+              <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <Wrench className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-black text-zinc-950">Build a Campaign from Scratch</div>
+                <div className="text-[11px] text-zinc-500">Build manually, full control</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ============================================================================
+   * SCREEN 2: INTERAKT ACCORDION CAMPAIGN BUILDER
+   * ============================================================================ */
+  const AccordionHeader = ({
+    num,
+    title,
+    subtitle,
+    completed
+  }: {
+    num: number;
+    title: string;
+    subtitle?: string;
+    completed?: boolean;
+  }) => {
+    const isOpen = openSection === num;
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenSection(isOpen ? 0 : num)}
+        className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-zinc-50/70 transition"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${
+              completed ? 'bg-emerald-600 text-white' : isOpen ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600'
+            }`}
+          >
+            {completed ? <Check className="w-3.5 h-3.5" /> : num}
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-bold text-zinc-900">{title}</div>
+            {subtitle && !isOpen && <div className="text-[11px] text-zinc-500 truncate mt-0.5">{subtitle}</div>}
+          </div>
+        </div>
+        {isOpen ? <ChevronUp className="w-4 h-4 text-zinc-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />}
+      </button>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 h-dvh w-screen bg-[#F8FAFC] flex flex-col overflow-hidden">
+      {/* Interakt Top Bar: <- | Enter Campaign Name | Eligible Count | Save as Draft | Go Live */}
+      <div className="px-4 sm:px-6 py-3 border-b border-zinc-200 bg-white flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 flex-1 max-w-md">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-2 rounded-xl hover:bg-zinc-100 text-zinc-700 cursor-pointer shrink-0"
             title="Back to Campaigns"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-black text-zinc-950 truncate">
-              {name.trim() || 'New WhatsApp Campaign'}
-            </h3>
-            <p className="text-[11px] text-zinc-500">
-              {campaignMode} • Step {step} of 8: {STEPS[step - 1]?.label}
-            </p>
-          </div>
-        </div>
-
-        {/* Horizontal Progress Stepper */}
-        <div className="hidden xl:flex items-center gap-1">
-          {STEPS.map((s) => {
-            const done = s.id < step;
-            const active = s.id === step;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStep(s.id)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
-                  active
-                    ? 'bg-zinc-900 text-white'
-                    : done
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'text-zinc-500 hover:bg-zinc-100'
-                }`}
-              >
-                {done ? <Check className="w-3 h-3" /> : <span>{s.id}.</span>}
-                <span>{s.label}</span>
-              </button>
-            );
-          })}
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter Campaign Name"
+            className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 text-xs sm:text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+          />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] text-zinc-600">
+            <span>Eligible Contacts:</span>
+            <strong className="text-zinc-950">{audienceEval?.eligibleCount ?? '—'}</strong>
+          </div>
           <button
             type="button"
             disabled={submitting}
             onClick={() => handleSaveOrLaunch(true)}
-            className="px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-bold cursor-pointer"
           >
-            Save Draft
+            Save as Draft
           </button>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-zinc-100 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile/Tablet Step Strip */}
-      <div className="xl:hidden px-4 py-2 border-b border-zinc-200 bg-white flex items-center gap-1.5 overflow-x-auto shrink-0">
-        {STEPS.map((s) => (
           <button
-            key={s.id}
             type="button"
-            onClick={() => setStep(s.id)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer ${
-              step === s.id ? 'bg-zinc-900 text-white' : s.id < step ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-500'
-            }`}
+            disabled={submitting || !selectedTemplateId}
+            onClick={() => setConfirmOpen(true)}
+            className="px-4 py-2 rounded-xl bg-[#0F5A54] hover:bg-[#0b4742] text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            {s.id}. {s.label}
+            <Send className="w-3.5 h-3.5" />
+            {scheduleMode === 'schedule' ? 'Schedule' : 'Go Live'}
           </button>
-        ))}
+        </div>
       </div>
 
-      {/* 3-Pane Interakt Workspace: Left Step Rail + Center Form + Right Persistent Live Mobile Preview */}
+      {/* 2-Column Main Workspace: Left Accordion Steps + Right Persistent Live Mobile Preview */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Vertical Step Rail (Desktop) */}
-        <div className="hidden lg:flex lg:w-56 shrink-0 border-r border-zinc-200 bg-white flex-col p-3 gap-1 overflow-y-auto">
-          <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-400">
-            Campaign Steps
-          </div>
-          {STEPS.map((s) => {
-            const done = s.id < step;
-            const active = s.id === step;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStep(s.id)}
-                className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 text-left cursor-pointer transition ${
-                  active
-                    ? 'bg-zinc-900 text-white shadow-2xs'
-                    : done
-                      ? 'bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50'
-                      : 'text-zinc-600 hover:bg-zinc-100'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
-                    active ? 'bg-white text-zinc-900' : done ? 'bg-emerald-600 text-white' : 'bg-zinc-200 text-zinc-700'
-                  }`}
-                >
-                  {done ? <Check className="w-3 h-3" /> : s.id}
-                </span>
-                <span className="truncate">{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Center Main Step Content */}
         <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 text-xs">
-          <div className="max-w-3xl mx-auto space-y-5">
-            {step === 1 && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {[
-                  {
-                    id: 'One-Time' as const,
-                    title: 'One-Time Campaign',
-                    desc: 'Send a targeted WhatsApp broadcast to a selected audience immediately or at a scheduled time.',
-                    icon: Megaphone,
-                    badge: 'Ready'
-                  },
-                  {
-                    id: 'Ongoing' as const,
-                    title: 'Ongoing Campaign',
-                    desc: 'Automatically send WhatsApp messages based on CRM triggers and customer events.',
-                    icon: Zap,
-                    badge: 'Trigger-Based'
-                  },
-                  {
-                    id: 'API' as const,
-                    title: 'API Campaign',
-                    desc: 'Trigger personalized WhatsApp notifications programmatically via backend webhooks & n8n.',
-                    icon: Code2,
-                    badge: 'Webhook / API'
-                  }
-                ].map((card) => {
-                  const Icon = card.icon;
-                  const active = campaignMode === card.id;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => setCampaignMode(card.id)}
-                      className={`p-5 rounded-2xl border-2 text-left transition cursor-pointer space-y-3 bg-white ${
-                        active ? 'border-emerald-600 ring-2 ring-emerald-100' : 'border-zinc-200 hover:border-zinc-300'
+          <div className="max-w-3xl mx-auto space-y-3">
+            {/* 1. Choose your campaign type */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader
+                num={1}
+                title="Choose your campaign type"
+                subtitle={`${campaignMode} Campaign • ${campaignType}`}
+                completed={openSection > 1}
+              />
+              {openSection === 1 && (
+                <div className="px-5 pb-5 pt-2 border-t border-zinc-100 space-y-4">
+                  <div className="text-[11px] font-bold text-zinc-500">Campaign Type</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label
+                      className={`p-4 rounded-2xl border-2 flex items-start justify-between gap-3 cursor-pointer transition ${
+                        campaignMode === 'One-Time' ? 'border-[#0F5A54] bg-[#0F5A54]/5' : 'border-zinc-200'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${active ? 'bg-emerald-600 text-white' : 'bg-zinc-100 text-zinc-700'}`}>
-                          <Icon className="w-5 h-5" />
+                      <div className="flex items-start gap-2.5">
+                        <Megaphone className="w-4 h-4 text-zinc-700 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="font-black text-zinc-950">One Time Campaign</div>
+                          <div className="text-[11px] text-zinc-500 mt-0.5">Send a one-time broadcast notification to many customers at once.</div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-700">{card.badge}</span>
                       </div>
-                      <div className="text-sm font-black text-zinc-950">{card.title}</div>
-                      <p className="text-xs text-zinc-500 leading-relaxed">{card.desc}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <label className="font-bold text-zinc-700 block mb-1">Campaign Name *</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Baner 3BHK Exclusive Launch - Dec"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-zinc-700 block mb-1">Campaign Category</label>
-                  <select
-                    value={campaignType}
-                    onChange={(e) => setCampaignType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white"
-                  >
-                    {CAMPAIGN_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-zinc-700 block mb-1">Internal Campaign Tags</label>
-                  <input
-                    type="text"
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    placeholder="Pune, Luxury, Q4 (comma separated)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="font-bold text-zinc-700 block mb-1">Campaign Description</label>
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Target audience notes and campaign goal..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200"
-                  />
-                </div>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { id: 'existing' as const, label: 'A. Choose Existing Template' },
-                    { id: 'create' as const, label: 'B. Create New Template' },
-                    { id: 'ai' as const, label: 'C. Generate with AI' }
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setTplMode(m.id)}
-                      className={`px-3.5 py-2 rounded-xl font-bold cursor-pointer ${
-                        tplMode === m.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                {tplMode === 'existing' && (
-                  <div className="space-y-3">
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={tplSearch}
-                          onChange={(e) => setTplSearch(e.target.value)}
-                          placeholder="Search template name..."
-                          className="w-full pl-8 pr-3 py-2 rounded-xl border border-zinc-200"
-                        />
-                      </div>
-                      <select
-                        value={tplCatFilter}
-                        onChange={(e) => setTplCatFilter(e.target.value)}
-                        className="px-3 py-2 rounded-xl border border-zinc-200 bg-white"
-                      >
-                        <option value="ALL">All Categories</option>
-                        <option value="MARKETING">Marketing</option>
-                        <option value="UTILITY">Utility</option>
-                        <option value="AUTHENTICATION">Authentication</option>
-                      </select>
-                    </div>
-
-                    <div className="max-h-96 overflow-y-auto border border-zinc-200 rounded-2xl divide-y divide-zinc-100">
-                      {filteredTemplates.map((t) => {
-                        const approved = String(t.status || '').toUpperCase() === 'APPROVED';
-                        const active = String(t.id) === String(selectedTemplateId);
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            disabled={!approved}
-                            onClick={() => setSelectedTemplateId(String(t.id))}
-                            className={`w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition ${
-                              active ? 'bg-emerald-50/70' : approved ? 'hover:bg-zinc-50 cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                            }`}
-                          >
-                            <div>
-                              <div className="font-bold text-zinc-900">{t.name}</div>
-                              <div className="text-[11px] text-zinc-500">
-                                {t.category} • {t.language} • Header: {t.header_type || 'NONE'}
-                              </div>
-                            </div>
-                            <CampaignStatusBadge status={t.status} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {tplMode === 'ai' && (
-                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-3">
-                    <div className="font-bold text-amber-950 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-amber-600" /> AI Template Generator
-                    </div>
-                    <textarea
-                      rows={3}
-                      value={aiPrompt}
-                      onChange={(e) => setAiPrompt(e.target.value)}
-                      placeholder="Describe your campaign (e.g. 3 BHK luxury flats in Baner starting 1.4 Cr with rooftop pool)"
-                      className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white"
-                    />
-                    <button
-                      type="button"
-                      disabled={aiLoading}
-                      onClick={handleAiGenerate}
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
-                    >
-                      {aiLoading ? 'Generating...' : 'Generate Template Draft'}
-                    </button>
-                  </div>
-                )}
-
-                {(tplMode === 'create' || tplMode === 'ai') && (
-                  <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <input type="text" placeholder="template_name" value={newTplName} onChange={(e) => setNewTplName(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                      <select value={newTplCat} onChange={(e) => setNewTplCat(e.target.value as any)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-                        <option value="MARKETING">MARKETING</option>
-                        <option value="UTILITY">UTILITY</option>
-                        <option value="AUTHENTICATION">AUTHENTICATION</option>
-                      </select>
-                      <select value={newTplLang} onChange={(e) => setNewTplLang(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-                        <option value="en_US">en_US</option>
-                        <option value="en">en</option>
-                        <option value="hi">hi</option>
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
-                      <select value={newTplHeaderType} onChange={(e) => setNewTplHeaderType(e.target.value as any)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-                        <option value="NONE">No Header</option>
-                        <option value="TEXT">Text Header</option>
-                        <option value="IMAGE">Photo Header (IMAGE)</option>
-                        <option value="VIDEO">Video Header (VIDEO)</option>
-                        <option value="DOCUMENT">PDF Header (DOCUMENT)</option>
-                      </select>
-                      {newTplHeaderType === 'TEXT' && (
-                        <input type="text" placeholder="Header text..." value={newTplHeaderText} onChange={(e) => setNewTplHeaderText(e.target.value)} className="sm:col-span-2 px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                      )}
-                      {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(newTplHeaderType) && (
-                        <div className="sm:col-span-2 flex gap-2">
-                          <input type="url" placeholder="Sample Media HTTPS URL..." value={newTplHeaderText} onChange={(e) => setNewTplHeaderText(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                          <label className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                            <Upload className="w-3.5 h-3.5" /> {uploadingMedia ? 'Uploading...' : 'Upload'}
-                            <input type="file" accept="image/*,video/mp4,video/quicktime,application/pdf" className="hidden" onChange={(e) => handleUploadMedia(e.target.files?.[0] || null, 'template')} />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                    <textarea rows={4} value={newTplBody} onChange={(e) => setNewTplBody(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white font-mono text-[11px]" />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input type="text" placeholder="Footer" value={newTplFooter} onChange={(e) => setNewTplFooter(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                      <input type="text" placeholder="Buttons (comma separated)" value={newTplButtons} onChange={(e) => setNewTplButtons(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                    </div>
-                    <div className="flex gap-2">
-                      <button type="button" disabled={creatingTpl} onClick={() => handleCreateTemplate(false)} className="px-3.5 py-2 rounded-xl bg-zinc-200 font-bold cursor-pointer">Save Draft</button>
-                      <button type="button" disabled={creatingTpl} onClick={() => handleCreateTemplate(true)} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">Submit to Meta</button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {step === 4 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-5">
-                <div>
-                  <label className="font-bold text-zinc-700 block mb-1">Link Property Inventory (Optional)</label>
-                  <select value={selectedPropertyId} onChange={(e) => setSelectedPropertyId(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white">
-                    <option value="">-- Use Contact / Lead Values --</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>#{p.id} • {p.title} ({p.priceFormatted || 'On Request'})</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Interakt-Style Drag-and-Drop Photo / Video / Document Uploader */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-zinc-900">Header Media Upload (Photo / Video / Document)</div>
-                    <div className="flex gap-1.5">
-                      {[
-                        { id: '' as const, label: 'None' },
-                        { id: 'IMAGE' as const, label: 'Photo', icon: ImageIcon },
-                        { id: 'VIDEO' as const, label: 'Video', icon: Video },
-                        { id: 'DOCUMENT' as const, label: 'PDF', icon: FileText }
-                      ].map((mt) => (
-                        <button
-                          key={mt.label}
-                          type="button"
-                          onClick={() => setMediaType(mt.id)}
-                          className={`px-2.5 py-1 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer ${
-                            mediaType === mt.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
-                          }`}
-                        >
-                          {mt.icon && <mt.icon className="w-3 h-3" />}
-                          {mt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div
-                    onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-                    onDragLeave={() => setDragActive(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDragActive(false);
-                      handleUploadMedia(e.dataTransfer.files?.[0] || null, 'campaign');
-                    }}
-                    className={`border-2 border-dashed rounded-2xl p-6 text-center transition ${
-                      dragActive ? 'border-emerald-500 bg-emerald-50/50' : 'border-zinc-300 bg-zinc-50/60'
-                    }`}
-                  >
-                    {uploadingMedia ? (
-                      <div className="flex items-center justify-center gap-2 text-emerald-700 font-bold py-2">
-                        <Loader2 className="w-5 h-5 animate-spin" /> Uploading media to server...
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <Upload className="w-7 h-7 text-zinc-400 mx-auto" />
-                        <div className="font-bold text-zinc-800">
-                          Drag & drop Photo, Video, or PDF here, or{' '}
-                          <label className="text-emerald-700 hover:underline cursor-pointer">
-                            browse file
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf"
-                              className="hidden"
-                              onChange={(e) => handleUploadMedia(e.target.files?.[0] || null, 'campaign')}
-                            />
-                          </label>
-                        </div>
-                        <p className="text-[11px] text-zinc-500">
-                          Supported: JPG / PNG (max 5 MB) • MP4 Video (max 16 MB) • PDF Document (max 25 MB)
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2 items-center">
-                    <input
-                      type="url"
-                      placeholder="Or paste public HTTPS media URL (https://realestate.truedeal.in/uploads/...)"
-                      value={mediaUrl}
-                      onChange={(e) => setMediaUrl(e.target.value)}
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-zinc-200 bg-white"
-                    />
-                    {mediaUrl && (
-                      <button
-                        type="button"
-                        onClick={() => { setMediaUrl(''); setMediaFileName(''); setMediaType(''); }}
-                        className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                      </button>
-                    )}
-                  </div>
-                  {mediaFileName && (
-                    <div className="text-[11px] font-semibold text-emerald-700">
-                      Attached: {mediaFileName} ({mediaType})
-                    </div>
-                  )}
-                </div>
-
-                {/* Dynamic Variable Mapping */}
-                <div className="space-y-2.5 pt-2 border-t border-zinc-100">
-                  <div className="font-bold text-zinc-900">Dynamic Variable Mapping</div>
-                  {['1', '2', '3', '4', '5', '6'].map((num) => {
-                    const cfg = varConfig[num];
-                    return (
-                      <div key={num} className="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl border border-zinc-200">
-                        <span className="col-span-2 font-mono font-bold text-zinc-700">{`{{${num}}}`}</span>
-                        <select value={cfg.source} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], source: e.target.value } }))} className="col-span-3 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white">
-                          <option value="contact">Contact</option>
-                          <option value="lead">Lead</option>
-                          <option value="property">Property</option>
-                          <option value="employee">Employee</option>
-                          <option value="fixed">Fixed Text</option>
-                        </select>
-                        {cfg.source === 'fixed' ? (
-                          <input type="text" placeholder="Fixed text..." value={cfg.fixedText} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], fixedText: e.target.value } }))} className="col-span-4 px-2 py-1.5 rounded-lg border border-zinc-200" />
-                        ) : (
-                          <select value={cfg.field} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], field: e.target.value } }))} className="col-span-4 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white">
-                            <option value="customer_name">Customer Name</option>
-                            <option value="project_name">Project / Property</option>
-                            <option value="location">Location</option>
-                            <option value="property_type">Property Type</option>
-                            <option value="property_price">Property Budget</option>
-                            <option value="property_url">Property URL</option>
-                            <option value="assigned_employee">Sales Executive</option>
-                          </select>
-                        )}
-                        <input type="text" placeholder="Fallback" value={cfg.fallback} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], fallback: e.target.value } }))} className="col-span-3 px-2 py-1.5 rounded-lg border border-zinc-200" />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {step === 5 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { id: 'csv' as const, label: 'Upload CSV / Excel' },
-                    { id: 'manual' as const, label: `Enter / Select Contacts (${selectedContactIds.length})` },
-                    { id: 'segment' as const, label: `Select Existing Audience (${segments.length})` },
-                    { id: 'filters' as const, label: 'Advanced Contact Filters' }
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setAudienceMethod(m.id)}
-                      className={`px-3.5 py-2 rounded-xl font-bold cursor-pointer ${
-                        audienceMethod === m.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                {audienceMethod === 'filters' && (
-                  <div className="space-y-3">
-                    <label className="inline-flex items-center gap-2 font-bold">
-                      <input type="checkbox" checked={allEligible} onChange={(e) => setAllEligible(e.target.checked)} />
-                      <span>All Eligible Opted-In Contacts</span>
+                      <input type="radio" checked={campaignMode === 'One-Time'} onChange={() => setCampaignMode('One-Time')} className="accent-[#0F5A54] mt-1" />
                     </label>
-                    {!allEligible && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <input type="text" placeholder="City (e.g. Pune)" value={fCity} onChange={(e) => setFCity(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                        <input type="text" placeholder="Property Type" value={fPropertyType} onChange={(e) => setFPropertyType(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                        <input type="text" placeholder="Lead Status" value={fLeadStatus} onChange={(e) => setFLeadStatus(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                        <input type="number" placeholder="Budget Min (₹)" value={fBudgetMin} onChange={(e) => setFBudgetMin(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                        <input type="number" placeholder="Budget Max (₹)" value={fBudgetMax} onChange={(e) => setFBudgetMax(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                        <input type="text" placeholder="Tags (comma separated)" value={fTags} onChange={(e) => setFTags(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
-                      </div>
-                    )}
-                  </div>
-                )}
 
-                {audienceMethod === 'manual' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <input type="text" value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} placeholder="Search by name, phone, city..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-zinc-200" />
-                      <input type="text" value={audienceTagToApply} onChange={(e) => setAudienceTagToApply(e.target.value)} placeholder="Tag for new entries (optional)" className="px-3 py-2 rounded-xl border border-zinc-200" />
-                      <button type="button" onClick={() => setSelectedContactIds(filteredContactsList.map((c) => c.id))} className="px-3 py-2 rounded-xl bg-zinc-100 font-bold cursor-pointer">
-                        Select All ({filteredContactsList.length})
-                      </button>
-                      <button type="button" onClick={() => setSelectedContactIds([])} className="px-3 py-2 rounded-xl bg-zinc-100 font-bold cursor-pointer">Clear</button>
-                    </div>
-                    <div className="max-h-56 overflow-y-auto border border-zinc-200 rounded-xl divide-y divide-zinc-100">
-                      {filteredContactsList.map((c) => (
-                        <label key={c.id} className="px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-zinc-50">
-                          <span className="flex items-center gap-2">
-                            <input type="checkbox" checked={selectedContactIds.includes(c.id)} onChange={(e) => setSelectedContactIds((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
-                            <span className="font-semibold">{c.full_name}</span>
-                            <span className="text-zinc-500">{c.whatsapp_number}</span>
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            {(c.tags || []).slice(0, 2).map((t: string) => (
-                              <span key={t} className="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 text-[10px]">{t}</span>
-                            ))}
-                            <span className="text-zinc-400">{c.city || '—'}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                    <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
-                      <div className="font-bold text-zinc-700">Or Enter Phone Numbers Manually</div>
-                      <div className="flex gap-2">
-                        <input type="text" value={manualPhonesText} onChange={(e) => setManualPhonesText(e.target.value)} placeholder="+919822012345, +919373020701..." className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                        <button type="button" onClick={handleManualQuickImport} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">Add & Select</button>
+                    <label
+                      className={`p-4 rounded-2xl border-2 flex items-start justify-between gap-3 cursor-pointer transition ${
+                        campaignMode === 'Ongoing' ? 'border-[#0F5A54] bg-[#0F5A54]/5' : 'border-zinc-200'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <Zap className="w-4 h-4 text-zinc-700 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="font-black text-zinc-950">Ongoing Campaign</div>
+                          <div className="text-[11px] text-zinc-500 mt-0.5">Set notifications to be sent upon the occurrence of a CRM trigger.</div>
+                        </div>
                       </div>
-                    </div>
+                      <input type="radio" checked={campaignMode === 'Ongoing'} onChange={() => setCampaignMode('Ongoing')} className="accent-[#0F5A54] mt-1" />
+                    </label>
                   </div>
-                )}
 
-                {audienceMethod === 'segment' && (
-                  <div className="space-y-2.5">
-                    <select value={selectedSegmentId} onChange={(e) => setSelectedSegmentId(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white">
-                      <option value="">-- Choose Saved Audience --</option>
-                      {segments.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name} ({s.estimated_count ?? 0} contacts)</option>
+                  <div className="flex items-center justify-between gap-3">
+                    <select
+                      value={campaignType}
+                      onChange={(e) => setCampaignType(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs"
+                    >
+                      {['Property Promotion', 'New Project Launch', 'Residential Property Campaign', 'Commercial Property Campaign', 'Site Visit Invitation', 'Follow-up Campaign'].map((c) => (
+                        <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
-                    <input type="text" value={fTags} onChange={(e) => setFTags(e.target.value)} placeholder="Optional additional tag filter (comma separated)" className="w-full px-3.5 py-2 rounded-xl border border-zinc-200" />
+                    <button
+                      type="button"
+                      onClick={() => setOpenSection(2)}
+                      className="px-5 py-2 rounded-xl bg-[#0F5A54] text-white font-bold cursor-pointer"
+                    >
+                      Save
+                    </button>
                   </div>
-                )}
+                </div>
+              )}
+            </div>
 
-                {audienceMethod === 'csv' && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* 2. Choose your message template */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader
+                num={2}
+                title="Choose your message template"
+                subtitle={selectedTemplate ? `${selectedTemplate.name} (${selectedTemplate.category} • ${selectedTemplate.language})` : 'Click to select an approved template'}
+                completed={Boolean(selectedTemplateId)}
+              />
+              {openSection === 2 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-zinc-50 border border-zinc-200">
+                    <div>
+                      <div className="font-bold text-zinc-900">{selectedTemplate ? selectedTemplate.name : 'No template selected'}</div>
+                      <div className="text-[11px] text-zinc-500">
+                        {selectedTemplate ? `${selectedTemplate.category} • ${selectedTemplate.language} • ${selectedTemplate.status}` : 'Select an approved WhatsApp template'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewModalTplId(selectedTemplateId);
+                        setSelectTplModalOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer"
+                    >
+                      {selectedTemplate ? 'Change Template' : 'Select Template'}
+                    </button>
+                  </div>
+
+                  {/* Media Upload & Property Context */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-zinc-700 block mb-1">Link Property (Optional)</label>
+                      <select value={selectedPropertyId} onChange={(e) => setSelectedPropertyId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+                        <option value="">-- Use Contact / Lead Values --</option>
+                        {properties.map((p) => (
+                          <option key={p.id} value={p.id}>#{p.id} • {p.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold text-zinc-700 block mb-1">Header Media Type</label>
+                      <div className="flex gap-1.5">
+                        {[
+                          { id: '' as const, label: 'None' },
+                          { id: 'IMAGE' as const, label: 'Photo', icon: ImageIcon },
+                          { id: 'VIDEO' as const, label: 'Video', icon: Video },
+                          { id: 'DOCUMENT' as const, label: 'PDF', icon: FileText }
+                        ].map((mt) => (
+                          <button
+                            key={mt.label}
+                            type="button"
+                            onClick={() => setMediaType(mt.id)}
+                            className={`px-2.5 py-2 rounded-xl font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              mediaType === mt.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
+                            }`}
+                          >
+                            {mt.icon && <mt.icon className="w-3 h-3" />}
+                            {mt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {mediaType !== '' && (
+                    <div
+                      onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={(e) => { e.preventDefault(); setDragActive(false); handleUploadMedia(e.dataTransfer.files?.[0] || null); }}
+                      className={`border-2 border-dashed rounded-2xl p-4 text-center ${dragActive ? 'border-emerald-500 bg-emerald-50/40' : 'border-zinc-300 bg-zinc-50/60'}`}
+                    >
+                      {uploadingMedia ? (
+                        <div className="text-emerald-700 font-bold">Uploading media...</div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="font-bold text-zinc-800">
+                            Drag & drop {mediaType} here or{' '}
+                            <label className="text-[#0F5A54] hover:underline cursor-pointer">
+                              Browse File
+                              <input type="file" accept="image/*,video/mp4,application/pdf" className="hidden" onChange={(e) => handleUploadMedia(e.target.files?.[0] || null)} />
+                            </label>
+                          </div>
+                          <div className="flex gap-2">
+                            <input type="url" placeholder="Or paste public HTTPS URL..." value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} className="flex-1 px-3 py-1.5 rounded-xl border border-zinc-200 bg-white" />
+                            {mediaUrl && (
+                              <button type="button" onClick={() => { setMediaUrl(''); setMediaFileName(''); }} className="p-2 text-rose-600 cursor-pointer">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          {mediaFileName && <div className="text-[11px] text-emerald-700 font-semibold">Attached: {mediaFileName}</div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Variable Mapping */}
+                  <div className="space-y-2">
+                    <div className="font-bold text-zinc-800">Template Variables Mapping</div>
+                    {['1', '2', '3', '4', '5', '6'].map((num) => {
+                      const cfg = varConfig[num];
+                      return (
+                        <div key={num} className="grid grid-cols-12 gap-2 items-center">
+                          <span className="col-span-2 font-mono font-bold text-zinc-700">{`{{${num}}}`}</span>
+                          <select value={cfg.source} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], source: e.target.value } }))} className="col-span-3 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white">
+                            <option value="contact">Contact</option>
+                            <option value="lead">Lead</option>
+                            <option value="property">Property</option>
+                            <option value="employee">Employee</option>
+                            <option value="fixed">Fixed Text</option>
+                          </select>
+                          {cfg.source === 'fixed' ? (
+                            <input type="text" placeholder="Fixed text..." value={cfg.fixedText} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], fixedText: e.target.value } }))} className="col-span-4 px-2 py-1.5 rounded-lg border border-zinc-200" />
+                          ) : (
+                            <select value={cfg.field} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], field: e.target.value } }))} className="col-span-4 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white">
+                              <option value="customer_name">Customer Name</option>
+                              <option value="project_name">Project / Property</option>
+                              <option value="location">Location</option>
+                              <option value="property_type">Property Type</option>
+                              <option value="property_price">Property Budget</option>
+                              <option value="property_url">Property URL</option>
+                              <option value="assigned_employee">Sales Executive</option>
+                            </select>
+                          )}
+                          <input type="text" placeholder="Fallback" value={cfg.fallback} onChange={(e) => setVarConfig((p) => ({ ...p, [num]: { ...p[num], fallback: e.target.value } }))} className="col-span-3 px-2 py-1.5 rounded-lg border border-zinc-200" />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => { setOpenSection(3); handleEvaluateAudience(); }} className="px-5 py-2 rounded-xl bg-[#0F5A54] text-white font-bold cursor-pointer">
+                      Save &amp; Continue
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Choose your audience */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader
+                num={3}
+                title="Choose your audience"
+                subtitle={audienceEval ? `Eligible: ${audienceEval.eligibleCount} • Excluded: ${audienceEval.excludedCount}` : 'Upload CSV, select contacts, or filter by tags'}
+                completed={Boolean(audienceEval?.eligibleCount)}
+              />
+              {openSection === 3 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'csv' as const, label: 'Upload CSV / Excel' },
+                      { id: 'manual' as const, label: `Enter / Select Contacts (${selectedContactIds.length})` },
+                      { id: 'segment' as const, label: `Select Existing Audience (${segments.length})` },
+                      { id: 'filters' as const, label: 'Advanced Contact Filters' }
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setAudienceMethod(m.id)}
+                        className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer ${
+                          audienceMethod === m.id ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {audienceMethod === 'csv' && (
+                    <div className="space-y-3">
                       <input
                         type="text"
                         value={audienceTagToApply}
                         onChange={(e) => setAudienceTagToApply(e.target.value)}
-                        placeholder="Apply Tag to uploaded contacts (e.g. Baner_CSV_Dec)"
-                        className="flex-1 min-w-[240px] px-3 py-2 rounded-xl border border-zinc-200"
+                        placeholder="Apply Tag to uploaded contacts (optional)"
+                        className="w-full px-3 py-2 rounded-xl border border-zinc-200"
                       />
-                      <button type="button" onClick={handleDownloadSampleCsv} className="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 font-bold cursor-pointer">
-                        Download Sample CSV
-                      </button>
-                    </div>
-
-                    <div className="border-2 border-dashed border-zinc-300 rounded-2xl p-6 text-center bg-zinc-50/60 space-y-2">
-                      {uploadingCsv ? (
-                        <div className="flex items-center justify-center gap-2 text-emerald-700 font-bold">
-                          <Loader2 className="w-4 h-4 animate-spin" /> Importing & tagging contacts...
-                        </div>
-                      ) : (
-                        <>
-                          <Upload className="w-6 h-6 text-zinc-400 mx-auto" />
-                          <div className="font-bold text-zinc-800">
-                            Upload CSV or Excel (.csv, .xlsx, .xls){' '}
-                            <label className="text-emerald-700 hover:underline cursor-pointer">
-                              Browse File
+                      <div className="border-2 border-dashed border-zinc-300 rounded-2xl p-5 text-center bg-zinc-50/60">
+                        {uploadingCsv ? (
+                          <span className="font-bold text-emerald-700">Importing contacts...</span>
+                        ) : (
+                          <>
+                            <Upload className="w-5 h-5 text-zinc-400 mx-auto mb-1" />
+                            <label className="font-bold text-[#0F5A54] hover:underline cursor-pointer">
+                              Upload any Excel / CSV (.xlsx, .xls, .csv)
                               <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => handleCsvAudienceUpload(e.target.files?.[0] || null)} />
                             </label>
-                          </div>
-                          {csvFileName && <div className="text-[11px] font-semibold text-emerald-700">Uploaded: {csvFileName} ({selectedContactIds.length} selected)</div>}
-                        </>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-zinc-500">Or paste numbers directly:</div>
-                      <div className="flex gap-2">
-                        <textarea rows={2} value={manualPhonesText} onChange={(e) => setManualPhonesText(e.target.value)} placeholder="Paste WhatsApp numbers separated by commas or newlines..." className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
-                        <button type="button" onClick={handleManualQuickImport} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer self-end">
-                          Add & Select
-                        </button>
+                            {csvFileName && <div className="text-[11px] text-emerald-700 mt-1">{csvFileName} ({selectedContactIds.length} selected)</div>}
+                          </>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button type="button" onClick={handleEvaluateAudience} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">
-                    {evaluating ? 'Calculating...' : 'Calculate Eligible Audience'}
-                  </button>
-                  {audienceEval && (
-                    <span className="font-bold text-zinc-800">
-                      Matched: {audienceEval.totalMatched} • <span className="text-emerald-700">Eligible: {audienceEval.eligibleCount}</span> •{' '}
-                      <span className="text-rose-600">Excluded: {audienceEval.excludedCount}</span>
-                    </span>
                   )}
-                </div>
-              </div>
-            )}
 
-            {step === 6 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button type="button" onClick={() => setScheduleMode('now')} className={`p-4 rounded-2xl border-2 text-left cursor-pointer ${scheduleMode === 'now' ? 'border-emerald-600 bg-emerald-50/40' : 'border-zinc-200'}`}>
-                    <div className="font-black text-sm">Send Immediately</div>
-                    <div className="text-zinc-500 mt-1">Dispatch right after launch confirmation.</div>
-                  </button>
-                  <button type="button" onClick={() => setScheduleMode('schedule')} className={`p-4 rounded-2xl border-2 text-left cursor-pointer ${scheduleMode === 'schedule' ? 'border-emerald-600 bg-emerald-50/40' : 'border-zinc-200'}`}>
-                    <div className="font-black text-sm">Schedule for Later</div>
-                    <div className="text-zinc-500 mt-1">Pick exact date, time, and timezone.</div>
-                  </button>
+                  {audienceMethod === 'manual' && (
+                    <div className="space-y-2.5">
+                      <div className="flex gap-2">
+                        <input type="text" value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} placeholder="Search consenting contacts..." className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
+                        <button type="button" onClick={() => setSelectedContactIds(filteredContactsList.map((c) => c.id))} className="px-3 py-2 rounded-xl bg-zinc-100 font-bold cursor-pointer">
+                          Select All ({filteredContactsList.length})
+                        </button>
+                      </div>
+                      <div className="max-h-48 overflow-y-auto border border-zinc-200 rounded-xl divide-y divide-zinc-100">
+                        {filteredContactsList.map((c) => (
+                          <label key={c.id} className="px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-zinc-50">
+                            <span className="flex items-center gap-2">
+                              <input type="checkbox" checked={selectedContactIds.includes(c.id)} onChange={(e) => setSelectedContactIds((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
+                              <span className="font-semibold">{c.full_name || c.whatsapp_number}</span>
+                              <span className="text-zinc-500">{c.whatsapp_number}</span>
+                            </span>
+                            <span className="text-zinc-400">{c.city || '—'}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <input type="text" value={manualPhonesText} onChange={(e) => setManualPhonesText(e.target.value)} placeholder="Or enter numbers (+919822012345, ...)" className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
+                        <button type="button" onClick={handleManualQuickImport} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">Add</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {audienceMethod === 'segment' && (
+                    <div className="space-y-2">
+                      <select value={selectedSegmentId} onChange={(e) => setSelectedSegmentId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+                        <option value="">-- Choose Saved Audience --</option>
+                        {segments.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name} ({s.estimated_count ?? 0})</option>
+                        ))}
+                      </select>
+                      <input type="text" value={fTags} onChange={(e) => setFTags(e.target.value)} placeholder="Optional tag filter (comma separated)" className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+                    </div>
+                  )}
+
+                  {audienceMethod === 'filters' && (
+                    <div className="space-y-2.5">
+                      <label className="inline-flex items-center gap-2 font-bold">
+                        <input type="checkbox" checked={allEligible} onChange={(e) => setAllEligible(e.target.checked)} />
+                        <span>All Eligible Opted-In Contacts</span>
+                      </label>
+                      {!allEligible && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input type="text" placeholder="City" value={fCity} onChange={(e) => setFCity(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                          <input type="text" placeholder="Property Type" value={fPropertyType} onChange={(e) => setFPropertyType(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                          <input type="text" placeholder="Lead Status" value={fLeadStatus} onChange={(e) => setFLeadStatus(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                          <input type="number" placeholder="Budget Min (₹)" value={fBudgetMin} onChange={(e) => setFBudgetMin(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                          <input type="number" placeholder="Budget Max (₹)" value={fBudgetMax} onChange={(e) => setFBudgetMax(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                          <input type="text" placeholder="Tags (comma separated)" value={fTags} onChange={(e) => setFTags(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-2">
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={handleEvaluateAudience} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
+                        {evaluating ? 'Calculating...' : 'Calculate Eligible Audience'}
+                      </button>
+                      {audienceEval && (
+                        <span className="font-bold text-emerald-700">
+                          {audienceEval.eligibleCount} Eligible ({audienceEval.excludedCount} Excluded)
+                        </span>
+                      )}
+                    </div>
+                    <button type="button" onClick={() => setOpenSection(4)} className="px-5 py-2 rounded-xl bg-[#0F5A54] text-white font-bold cursor-pointer">
+                      Save
+                    </button>
+                  </div>
                 </div>
-                {scheduleMode === 'schedule' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-zinc-50 border border-zinc-200">
-                    <div>
-                      <label className="font-bold block mb-1">Date</label>
-                      <input type="date" min={new Date().toISOString().slice(0, 10)} value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                    </div>
-                    <div>
-                      <label className="font-bold block mb-1">Time</label>
-                      <input type="time" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white" />
-                    </div>
-                    <div>
-                      <label className="font-bold block mb-1">Timezone</label>
-                      <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+              )}
+            </div>
+
+            {/* 4. Schedule your message */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader
+                num={4}
+                title="Schedule your message"
+                subtitle={scheduleMode === 'now' ? 'Send Immediately' : `${schedDate || 'Select date'} ${schedTime} (${timezone})`}
+                completed={openSection > 4}
+              />
+              {openSection === 4 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className={`p-3.5 rounded-xl border-2 cursor-pointer ${scheduleMode === 'now' ? 'border-[#0F5A54] bg-[#0F5A54]/5' : 'border-zinc-200'}`}>
+                      <input type="radio" checked={scheduleMode === 'now'} onChange={() => setScheduleMode('now')} className="mr-2 accent-[#0F5A54]" />
+                      <strong className="text-zinc-900">Send Immediately</strong>
+                    </label>
+                    <label className={`p-3.5 rounded-xl border-2 cursor-pointer ${scheduleMode === 'schedule' ? 'border-[#0F5A54] bg-[#0F5A54]/5' : 'border-zinc-200'}`}>
+                      <input type="radio" checked={scheduleMode === 'schedule'} onChange={() => setScheduleMode('schedule')} className="mr-2 accent-[#0F5A54]" />
+                      <strong className="text-zinc-900">Schedule for Later</strong>
+                    </label>
+                  </div>
+                  {scheduleMode === 'schedule' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input type="date" min={new Date().toISOString().slice(0, 10)} value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                      <input type="time" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200" />
+                      <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
                         <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
                         <option value="Asia/Dubai">Asia/Dubai (GST)</option>
                         <option value="UTC">UTC</option>
                       </select>
                     </div>
+                  )}
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => setOpenSection(5)} className="px-5 py-2 rounded-xl bg-[#0F5A54] text-white font-bold cursor-pointer">Save</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Interakt Subheading: Advanced Settings (Recommended) */}
+            <div className="pt-2 pb-0.5 px-1 text-xs font-black text-zinc-700">
+              Advanced Settings (Recommended)
+            </div>
+
+            {/* 5. Set Post-Campaign Reply Flows */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader num={5} title="Set Post-Campaign Reply Flows" subtitle={`Reply Routing: ${replyHandling}`} />
+              {openSection === 5 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select value={replyHandling} onChange={(e) => setReplyHandling(e.target.value)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+                      <option value="assign_to_owner">Assign to Lead Owner</option>
+                      <option value="shared_inbox">Route to Shared WhatsApp Inbox</option>
+                      <option value="auto_followup">Create Follow-up Task</option>
+                    </select>
+                    <label className="flex items-center gap-2 font-bold">
+                      <input type="checkbox" checked={optOutEnabled} onChange={(e) => setOptOutEnabled(e.target.checked)} />
+                      Auto-Suppress STOP / Unsubscribe Replies
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 6. Setup retries for Failed Messages */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader num={6} title="Setup retries for Failed Messages" subtitle={retryEnabled ? `Up to ${maxRetries} retries every ${retryInterval} min` : 'Retries disabled'} />
+              {openSection === 6 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                  <label className="flex items-center gap-2 font-bold">
+                    <input type="checkbox" checked={retryEnabled} onChange={(e) => setRetryEnabled(e.target.checked)} />
+                    Enable Auto-Retry
+                  </label>
+                  <input type="number" min={0} max={5} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value))} placeholder="Max retries" className="px-3 py-2 rounded-xl border border-zinc-200" />
+                  <input type="number" min={1} max={120} value={retryInterval} onChange={(e) => setRetryInterval(Number(e.target.value))} placeholder="Interval (min)" className="px-3 py-2 rounded-xl border border-zinc-200" />
+                </div>
+              )}
+            </div>
+
+            {/* 7. Add Conversion Tracking */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader num={7} title="Add Conversion Tracking" subtitle={`UTM: ${utmSource} / ${utmMedium}`} />
+              {openSection === 7 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex items-center gap-2 font-bold">
+                    <input type="checkbox" checked={ctaTracking} onChange={(e) => setCtaTracking(e.target.checked)} />
+                    CTA Click Tracking
+                  </label>
+                  <label className="flex items-center gap-2 font-bold">
+                    <input type="checkbox" checked={conversionTracking} onChange={(e) => setConversionTracking(e.target.checked)} />
+                    CRM Lead &amp; Deal Attribution
+                  </label>
+                  <input type="text" value={utmSource} onChange={(e) => setUtmSource(e.target.value)} placeholder="UTM Source" className="px-3 py-2 rounded-xl border border-zinc-200" />
+                  <input type="text" value={utmMedium} onChange={(e) => setUtmMedium(e.target.value)} placeholder="UTM Medium" className="px-3 py-2 rounded-xl border border-zinc-200" />
+                </div>
+              )}
+            </div>
+
+            {/* 8. Setup Fallback Channels */}
+            <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-2xs">
+              <AccordionHeader num={8} title="Setup Fallback Channels" subtitle={`Fallback: ${fallbackChannel === 'none' ? 'None' : fallbackChannel}`} />
+              {openSection === 8 && (
+                <div className="px-5 pb-5 pt-3 border-t border-zinc-100 space-y-2.5">
+                  <select value={fallbackChannel} onChange={(e) => setFallbackChannel(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+                    <option value="none">No Fallback Channel</option>
+                    <option value="sms">Notify Assigned Sales Executive on Failure</option>
+                    <option value="email">Email Backup Notification</option>
+                  </select>
+                  <textarea rows={2} value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} placeholder="Internal campaign notes..." className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sticky Live WhatsApp Mobile Preview */}
+        <div className="w-full lg:w-[370px] xl:w-[400px] shrink-0 border-l border-zinc-200 bg-white overflow-y-auto p-5 hidden lg:flex flex-col items-center gap-3">
+          <div className="w-full max-w-[340px] flex items-center justify-between text-xs">
+            <span className="font-black uppercase tracking-wider text-zinc-600">Preview</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">WhatsApp</span>
+          </div>
+          <WhatsAppMobilePreview
+            headerType={selectedTemplate?.header_type}
+            headerContent={selectedTemplate?.header_text}
+            mediaType={mediaType || selectedTemplate?.header_type}
+            mediaUrl={mediaUrl || selectedTemplate?.header_text}
+            bodyText={previewBody || 'Select a template in Step 2 to preview your WhatsApp message...'}
+            footerText={selectedTemplate?.footer_text}
+            buttons={selectedTemplate?.buttons || []}
+          />
+        </div>
+      </div>
+
+      {/* INTERAKT-STYLE SELECT TEMPLATE MODAL */}
+      {selectTplModalOpen && (
+        <div className="fixed inset-0 z-60 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-4xl w-full h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+              <h4 className="text-base font-black text-zinc-950">Select Template</h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectTplModalOpen(false);
+                    handleClose();
+                    onToast('Open the Templates tab to create & submit a new template');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-bold cursor-pointer"
+                >
+                  + Create New Template
+                </button>
+                <button type="button" onClick={() => setSelectTplModalOpen(false)} className="p-2 rounded-xl hover:bg-zinc-100 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 overflow-hidden">
+              {/* Left Search & Template List */}
+              <div className="md:col-span-6 border-r border-zinc-200 flex flex-col min-h-0">
+                <div className="p-3.5 border-b border-zinc-100 flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={tplSearch}
+                      onChange={(e) => setTplSearch(e.target.value)}
+                      placeholder="Search a template"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-zinc-200 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSyncTemplates}
+                    disabled={syncingTpls}
+                    className="px-3 py-2 rounded-xl border border-zinc-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingTpls ? 'animate-spin' : ''}`} />
+                    Refresh List
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
+                  {filteredTemplates.map((t) => {
+                    const approved = String(t.status || '').toUpperCase() === 'APPROVED';
+                    const active = String(t.id) === String(previewModalTplId);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setPreviewModalTplId(String(t.id))}
+                        className={`w-full px-4 py-3 text-left flex items-center justify-between gap-2 cursor-pointer transition ${
+                          active ? 'bg-emerald-50/70' : 'hover:bg-zinc-50'
+                        } ${!approved ? 'opacity-55' : ''}`}
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-zinc-900">{t.name}</div>
+                          <div className="text-[11px] text-zinc-500">{t.category} • {t.language}</div>
+                        </div>
+                        <CampaignStatusBadge status={t.status} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Preview + Choose Template */}
+              <div className="md:col-span-6 bg-zinc-50/70 p-5 flex flex-col items-center justify-between overflow-y-auto">
+                {modalPreviewTemplate ? (
+                  <>
+                    <WhatsAppMobilePreview
+                      headerType={modalPreviewTemplate.header_type}
+                      headerContent={modalPreviewTemplate.header_text}
+                      bodyText={modalPreviewTemplate.body_text}
+                      footerText={modalPreviewTemplate.footer_text}
+                      buttons={modalPreviewTemplate.buttons || []}
+                    />
+                    <div className="w-full flex justify-end pt-4">
+                      <button
+                        type="button"
+                        disabled={String(modalPreviewTemplate.status || '').toUpperCase() !== 'APPROVED'}
+                        onClick={() => {
+                          setSelectedTemplateId(String(modalPreviewTemplate.id));
+                          setSelectTplModalOpen(false);
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-[#0F5A54] text-white text-xs font-black cursor-pointer disabled:opacity-40"
+                      >
+                        Choose template
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-xs text-zinc-400">
+                    No template selected for preview
                   </div>
                 )}
               </div>
-            )}
-
-            {step === 7 && (
-              <div className="bg-white rounded-2xl border border-zinc-200 p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <label className="flex items-center gap-2 p-3 rounded-xl border border-zinc-200">
-                  <input type="checkbox" checked={retryEnabled} onChange={(e) => setRetryEnabled(e.target.checked)} />
-                  <span className="font-bold">Retry Transient Failed Messages</span>
-                </label>
-                <label className="flex items-center gap-2 p-3 rounded-xl border border-zinc-200">
-                  <input type="checkbox" checked={optOutEnabled} onChange={(e) => setOptOutEnabled(e.target.checked)} />
-                  <span className="font-bold">Enforce Opt-Out (STOP) Exclusion</span>
-                </label>
-                <div>
-                  <label className="font-bold block mb-1">Max Retry Attempts</label>
-                  <input type="number" min={0} max={5} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">Retry Interval (Minutes)</label>
-                  <input type="number" min={1} max={120} value={retryInterval} onChange={(e) => setRetryInterval(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">Reply Handling</label>
-                  <select value={replyHandling} onChange={(e) => setReplyHandling(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-                    <option value="assign_to_owner">Assign to Lead Owner</option>
-                    <option value="shared_inbox">Route to Shared WhatsApp Inbox</option>
-                    <option value="auto_followup">Create Follow-up Task</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-4 pt-4">
-                  <label className="flex items-center gap-1.5 font-bold">
-                    <input type="checkbox" checked={ctaTracking} onChange={(e) => setCtaTracking(e.target.checked)} /> CTA Click Tracking
-                  </label>
-                  <label className="flex items-center gap-1.5 font-bold">
-                    <input type="checkbox" checked={conversionTracking} onChange={(e) => setConversionTracking(e.target.checked)} /> Conversion Tracking
-                  </label>
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">UTM Source</label>
-                  <input type="text" value={utmSource} onChange={(e) => setUtmSource(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">UTM Medium</label>
-                  <input type="text" value={utmMedium} onChange={(e) => setUtmMedium(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="font-bold block mb-1">Internal Campaign Notes</label>
-                  <textarea rows={2} value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-                </div>
-              </div>
-            )}
-
-            {step === 8 && (
-              <div className="space-y-4">
-                <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-3">
-                  <div className="font-black text-sm text-zinc-950">Campaign Summary</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div><span className="text-zinc-500">Name:</span> <strong className="block">{name || '—'}</strong></div>
-                    <div><span className="text-zinc-500">Mode:</span> <strong className="block">{campaignMode}</strong></div>
-                    <div><span className="text-zinc-500">Template:</span> <strong className="block">{selectedTemplate?.name || 'None'}</strong></div>
-                    <div><span className="text-zinc-500">Media:</span> <strong className="block">{mediaType || selectedTemplate?.header_type || 'None'}</strong></div>
-                    <div><span className="text-zinc-500">Schedule:</span> <strong className="block">{scheduleMode === 'now' ? 'Immediate' : `${schedDate} ${schedTime}`}</strong></div>
-                    <div><span className="text-zinc-500">Eligible Contacts:</span> <strong className="block text-emerald-700">{audienceEval?.eligibleCount ?? 'Click Calculate'}</strong></div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-2.5">
-                  <div className="font-bold text-zinc-900">Send Test Message Before Launching</div>
-                  <div className="flex gap-2">
-                    <input type="text" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
-                    <button type="button" disabled={sendingTest} onClick={handleSendTest} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
-                      {sendingTest ? 'Sending...' : 'Send Test'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
         </div>
+      )}
 
-        {/* Right Persistent Live WhatsApp Mobile Preview */}
-        <div className="w-full lg:w-[370px] xl:w-[400px] shrink-0 border-t lg:border-t-0 lg:border-l border-zinc-200 bg-zinc-50/90 overflow-y-auto p-4 sm:p-5 hidden lg:flex flex-col items-center justify-start gap-3">
-          <div className="w-full max-w-[340px] flex items-center justify-between text-xs">
-            <span className="font-black uppercase tracking-wider text-zinc-600">Live WhatsApp Preview</span>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Real-Time</span>
-          </div>
-          <WhatsAppMobilePreview
-            headerType={selectedTemplate?.header_type || newTplHeaderType}
-            headerContent={selectedTemplate?.header_text || newTplHeaderText}
-            mediaType={mediaType || selectedTemplate?.header_type || newTplHeaderType}
-            mediaUrl={mediaUrl || selectedTemplate?.header_text || newTplHeaderText}
-            bodyText={previewBody}
-            footerText={selectedTemplate?.footer_text || newTplFooter}
-            buttons={selectedTemplate?.buttons || newTplButtons.split(',').map((b) => b.trim()).filter(Boolean)}
-          />
-          <div className="w-full max-w-[340px] shrink-0 p-3.5 rounded-2xl bg-white border border-zinc-200 text-[11px] space-y-1 text-zinc-600">
-            <div className="flex justify-between gap-2"><span>Template:</span> <strong className="text-zinc-900 truncate">{selectedTemplate?.name || 'Draft / Unselected'}</strong></div>
-            <div className="flex justify-between gap-2"><span>Eligible Audience:</span> <strong className="text-emerald-700">{audienceEval?.eligibleCount ?? '—'}</strong></div>
-            <div className="flex justify-between gap-2"><span>Schedule:</span> <strong className="text-zinc-900">{scheduleMode === 'now' ? 'Send Now' : `${schedDate || 'Pick date'} ${schedTime}`}</strong></div>
-          </div>
-        </div>
-      </div>
-
-      {/* Sticky Bottom Action Bar */}
-      <div className="px-5 sm:px-8 py-3.5 border-t border-zinc-200 bg-white flex items-center justify-between gap-2 shrink-0">
-        <button
-          type="button"
-          disabled={step === 1}
-          onClick={() => setStep((s) => Math.max(1, s - 1))}
-          className="px-4 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-        >
-          <ChevronLeft className="w-4 h-4" /> Back
-        </button>
-
-        <div className="flex items-center gap-2">
-          {step === 8 ? (
-            <>
-              <button type="button" disabled={submitting} onClick={() => handleSaveOrLaunch(true)} className="px-4 py-2 rounded-xl bg-zinc-200 text-zinc-900 text-xs font-bold cursor-pointer">
-                Save as Draft
-              </button>
-              <button
-                type="button"
-                disabled={submitting || !name.trim() || !selectedTemplateId}
-                onClick={() => setConfirmOpen(true)}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-4 h-4" />
-                {scheduleMode === 'schedule' ? 'Schedule Campaign' : 'Launch Campaign'}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                if (step === 4 && !audienceEval) handleEvaluateAudience();
-                setStep((s) => Math.min(8, s + 1));
-              }}
-              className="px-5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              Next <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Explicit Confirmation Dialog */}
+      {/* Go Live Confirmation Dialog */}
       {confirmOpen && (
         <div className="fixed inset-0 z-60 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center gap-2 text-emerald-700 font-black text-base">
+            <div className="flex items-center gap-2 text-[#0F5A54] font-black text-base">
               <ShieldCheck className="w-5 h-5" /> Confirm Campaign Launch
             </div>
             <p className="text-xs text-zinc-600">
-              You are about to {scheduleMode === 'schedule' ? 'schedule' : 'launch'} <strong>{name}</strong> using template{' '}
+              You are about to {scheduleMode === 'schedule' ? 'schedule' : 'launch'} <strong>{name || 'this campaign'}</strong> using template{' '}
               <strong>{selectedTemplate?.name}</strong> for <strong>{audienceEval?.eligibleCount ?? 'eligible'}</strong> opted-in contacts.
             </p>
             <div className="flex justify-end gap-2">
@@ -1444,10 +1288,10 @@ export function CampaignWizardModal({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSaveOrLaunch(false)}
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#0F5A54] text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Confirm & {scheduleMode === 'schedule' ? 'Schedule' : 'Send Now'}
+                Confirm &amp; {scheduleMode === 'schedule' ? 'Schedule' : 'Go Live'}
               </button>
             </div>
           </div>

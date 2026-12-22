@@ -463,18 +463,26 @@ export function TemplatesSection({
             </div>
           </div>
 
-          {/* Header (Single template) */}
+          {/* Header (Single template — Interakt radio options) */}
           {templateKind !== 'carousel' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
-              <select value={headerType} onChange={(e) => setHeaderType(e.target.value as any)} className="px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-                <option value="NONE">No Header</option>
-                <option value="TEXT">Text Header</option>
-                <option value="IMAGE">Image Header</option>
-                <option value="VIDEO">Video Header</option>
-                <option value="DOCUMENT">Document Header</option>
-              </select>
+            <div className="space-y-2">
+              <div className="font-bold text-zinc-800">Header (Optional)</div>
+              <div className="flex flex-wrap items-center gap-4">
+                {(['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'] as const).map((ht) => (
+                  <label key={ht} className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-zinc-700">
+                    <input
+                      type="radio"
+                      name="tplHeaderType"
+                      checked={headerType === ht}
+                      onChange={() => setHeaderType(ht)}
+                      className="accent-[#0F5A54]"
+                    />
+                    <span>{ht === 'NONE' ? 'None' : ht.charAt(0) + ht.slice(1).toLowerCase()}</span>
+                  </label>
+                ))}
+              </div>
               {headerType !== 'NONE' && (
-                <div className="sm:col-span-2 flex gap-2">
+                <div className="flex gap-2">
                   <input type="text" placeholder={headerType === 'TEXT' ? 'Header text...' : 'Media HTTPS URL...'} value={headerContent} onChange={(e) => setHeaderContent(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
                   {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType) && (
                     <label className="px-3 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer shrink-0">

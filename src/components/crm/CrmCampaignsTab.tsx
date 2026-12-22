@@ -394,82 +394,123 @@ export function CrmCampaignsTab() {
             </button>
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[1000px]">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] uppercase text-zinc-500">
-                <tr>
-                  <th className="px-4 py-3">Campaign</th>
-                  <th className="px-4 py-3">Mode / Type</th>
-                  <th className="px-4 py-3">Template</th>
-                  <th className="px-4 py-3">Recipients</th>
-                  <th className="px-4 py-3">Sent / Deliv / Read / Fail</th>
-                  <th className="px-4 py-3">Scheduled / Created</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {pagedCampaigns.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
+            {/* Interakt Underline Tabs: One Time Campaigns | Ongoing Campaigns | API Campaigns */}
+            <div className="px-4 border-b border-zinc-200 flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-6">
+                {[
+                  { id: 'One-Time', label: 'One Time Campaigns' },
+                  { id: 'Ongoing', label: 'Ongoing Campaigns' },
+                  { id: 'API', label: 'API Campaigns' },
+                  { id: 'All', label: 'All' }
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => { setListTab(t.id); setPage(1); }}
+                    className={`py-3 text-xs font-bold border-b-2 cursor-pointer transition ${
+                      listTab === t.id ? 'border-zinc-900 text-zinc-950' : 'border-transparent text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-600 py-2">
+                <span>Account Status:</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Healthy</span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[1000px]">
+                <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] uppercase text-zinc-500">
                   <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-zinc-400">
-                      No campaigns match your filters.
-                    </td>
+                    <th className="px-4 py-3">Campaign Name</th>
+                    <th className="px-4 py-3">Channel</th>
+                    <th className="px-4 py-3">Created By</th>
+                    <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Attempted</th>
+                    <th className="px-4 py-3">Sent</th>
+                    <th className="px-4 py-3">Delivered</th>
+                    <th className="px-4 py-3">Read</th>
+                    <th className="px-4 py-3">Replied</th>
+                    <th className="px-4 py-3">Set Live</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ) : (
-                  pagedCampaigns.map((c) => (
-                    <tr key={c.id} className="hover:bg-zinc-50/70">
-                      <td className="px-4 py-3">
-                        <button type="button" onClick={() => setDetailCampaignId(c.id)} className="font-bold text-zinc-950 hover:text-emerald-700 text-left cursor-pointer">
-                          {c.name}
-                        </button>
-                        <div className="text-[10px] font-mono text-zinc-400">{c.code}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-zinc-800">{c.campaign_mode || 'One-Time'}</div>
-                        <div className="text-[11px] text-zinc-500">{c.campaign_type}</div>
-                      </td>
-                      <td className="px-4 py-3">{c.template_display_name || c.template_name || '—'}</td>
-                      <td className="px-4 py-3 font-semibold">{c.eligible_recipients ?? 0}</td>
-                      <td className="px-4 py-3 font-mono text-[11px]">
-                        {c.sent_count ?? 0} / {c.delivered_count ?? 0} / {c.read_count ?? 0} / <span className="text-rose-600">{c.failed_count ?? 0}</span>
-                      </td>
-                      <td className="px-4 py-3 text-[11px] text-zinc-500">
-                        {c.scheduled_at ? new Date(c.scheduled_at).toLocaleString() : new Date(c.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3"><CampaignStatusBadge status={c.status} /></td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button type="button" onClick={() => setDetailCampaignId(c.id)} className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 cursor-pointer" title="View Details">
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => handleAction(c.id, 'duplicate')} className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 cursor-pointer" title="Duplicate">
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        {c.status === 'Draft' && (
-                          <button type="button" onClick={() => handleAction(c.id, 'start')} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 cursor-pointer" title="Launch">
-                            <Play className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {c.status === 'Active' && (
-                          <button type="button" onClick={() => handleAction(c.id, 'pause')} className="p-1.5 rounded-lg bg-amber-100 text-amber-800 cursor-pointer" title="Pause">
-                            <Pause className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {c.status === 'Paused' && (
-                          <button type="button" onClick={() => handleAction(c.id, 'resume')} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 cursor-pointer" title="Resume">
-                            <Play className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {['Active', 'Paused', 'Scheduled'].includes(c.status) && (
-                          <button type="button" onClick={() => handleAction(c.id, 'cancel')} className="p-1.5 rounded-lg bg-rose-100 text-rose-800 cursor-pointer" title="Cancel">
-                            <XCircle className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {pagedCampaigns.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className="px-4 py-12 text-center text-zinc-400">
+                        No campaigns match your filters.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    pagedCampaigns.map((c) => {
+                      const sent = Number(c.sent_count || 0);
+                      const deliv = Number(c.delivered_count || 0);
+                      const read = Number(c.read_count || 0);
+                      const rep = Number(c.replied_count || 0);
+                      const delivPct = sent > 0 ? `${Math.round((deliv / sent) * 100)}%` : '0%';
+                      const readPct = deliv > 0 ? `${Math.round((read / deliv) * 100)}%` : '0%';
+                      const repPct = sent > 0 ? `${Math.round((rep / sent) * 100)}%` : '0%';
+                      return (
+                        <tr key={c.id} className="hover:bg-zinc-50/70">
+                          <td className="px-4 py-3">
+                            <button type="button" onClick={() => setDetailCampaignId(c.id)} className="font-bold text-zinc-950 hover:text-emerald-700 text-left cursor-pointer">
+                              {c.name}
+                            </button>
+                            <div className="text-[10px] font-mono text-zinc-400">{c.code}</div>
+                          </td>
+                          <td className="px-4 py-3 font-medium text-zinc-700">WhatsApp</td>
+                          <td className="px-4 py-3 text-zinc-600">{c.created_by || 'CRM Admin'}</td>
+                          <td className="px-4 py-3 text-zinc-600">{c.campaign_type}</td>
+                          <td className="px-4 py-3"><CampaignStatusBadge status={c.status} /></td>
+                          <td className="px-4 py-3 font-semibold tabular-nums">{c.eligible_recipients ?? 0}</td>
+                          <td className="px-4 py-3 font-semibold tabular-nums">{sent}</td>
+                          <td className="px-4 py-3 font-semibold text-emerald-700 tabular-nums">{delivPct}</td>
+                          <td className="px-4 py-3 font-semibold text-sky-700 tabular-nums">{readPct}</td>
+                          <td className="px-4 py-3 font-semibold text-amber-700 tabular-nums">{repPct}</td>
+                          <td className="px-4 py-3 text-[11px] text-zinc-500">
+                            {c.started_at ? new Date(c.started_at).toLocaleDateString() : c.scheduled_at ? new Date(c.scheduled_at).toLocaleDateString() : new Date(c.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                            <button type="button" onClick={() => setDetailCampaignId(c.id)} className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 cursor-pointer" title="View Details">
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => handleAction(c.id, 'duplicate')} className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 cursor-pointer" title="Duplicate">
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            {c.status === 'Draft' && (
+                              <button type="button" onClick={() => handleAction(c.id, 'start')} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 cursor-pointer" title="Launch">
+                                <Play className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {c.status === 'Active' && (
+                              <button type="button" onClick={() => handleAction(c.id, 'pause')} className="p-1.5 rounded-lg bg-amber-100 text-amber-800 cursor-pointer" title="Pause">
+                                <Pause className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {c.status === 'Paused' && (
+                              <button type="button" onClick={() => handleAction(c.id, 'resume')} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800 cursor-pointer" title="Resume">
+                                <Play className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {['Active', 'Paused', 'Scheduled'].includes(c.status) && (
+                              <button type="button" onClick={() => handleAction(c.id, 'cancel')} className="p-1.5 rounded-lg bg-rose-100 text-rose-800 cursor-pointer" title="Cancel">
+                                <XCircle className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* Pagination */}
