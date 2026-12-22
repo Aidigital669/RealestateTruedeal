@@ -241,9 +241,9 @@ export function CampaignWizardModal({
     const lowerName = (file.name || '').toLowerCase();
     const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
-    const maxBytes = isVideo ? 16 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : 25 * 1024 * 1024;
+    const maxBytes = 50 * 1024 * 1024;
     if (file.size > maxBytes) {
-      onToast(`File too large. Max ${isVideo ? '16 MB for video' : isImage ? '5 MB for image' : '25 MB for PDF'}.`, 'err');
+      onToast('File too large. Max upload size is 50 MB.', 'err');
       return;
     }
     setUploadingMedia(true);

@@ -441,9 +441,9 @@ export function TemplatesSection({
     const lowerName = (file.name || '').toLowerCase();
     const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
-    const maxBytes = isVideo ? 16 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : 25 * 1024 * 1024;
+    const maxBytes = 50 * 1024 * 1024;
     if (file.size > maxBytes) {
-      onToast(`File too large. Max ${isVideo ? '16 MB for video' : isImage ? '5 MB for image' : '25 MB for PDF'}.`, 'err');
+      onToast('File too large. Max upload size is 50 MB.', 'err');
       return;
     }
     setUploadingMedia(true);
@@ -870,7 +870,7 @@ export function TemplatesSection({
                         {uploadingMedia ? 'Uploading media...' : `Drag & drop ${headerType.toLowerCase()} here, or click Browse`}
                       </div>
                       <div className="text-[11px] text-zinc-400 mt-0.5">
-                        {headerType === 'VIDEO' ? 'MP4, MOV, WebM up to 16 MB' : headerType === 'IMAGE' ? 'JPG, PNG, WebP up to 5 MB' : 'PDF up to 25 MB'}
+                        {headerType === 'VIDEO' ? 'MP4, MOV, WebM up to 50 MB' : headerType === 'IMAGE' ? 'JPG, PNG, WebP up to 50 MB' : 'PDF up to 50 MB'}
                       </div>
                       <label className="mt-2 inline-block px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white font-bold cursor-pointer">
                         {uploadingMedia ? 'Uploading...' : `Browse ${headerType}`}
