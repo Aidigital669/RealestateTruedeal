@@ -80,6 +80,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} min-h-full antialiased w-full`}
     >
       <head>
+        <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
         {/* Google tag (gtag.js) */}
         <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
         <script
