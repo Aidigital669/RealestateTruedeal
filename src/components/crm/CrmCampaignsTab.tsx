@@ -225,17 +225,23 @@ export function CrmCampaignsTab() {
         </div>
       )}
 
-      {/* Top Header + 8-Section Navigation */}
-      <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-2xs space-y-3">
+      {/* Top Header + Interakt-Style Underline Navigation */}
+      <div className="bg-white rounded-2xl border border-zinc-200 px-5 pt-4 pb-0 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-zinc-900 text-white flex items-center justify-center shrink-0">
               <Megaphone className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-zinc-950">TrueDeal WhatsApp Campaign Hub</h2>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-zinc-950">WhatsApp Campaign Hub</h2>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Account Status: Healthy
+                </span>
+              </div>
               <p className="text-xs text-zinc-500">
-                Meta Cloud API Broadcasts, Audiences, Templates, Automations & Real-Time Funnel Analytics
+                Meta Cloud API Broadcasts, Audiences, Templates, Automations &amp; Funnel Analytics
               </p>
             </div>
           </div>
@@ -243,7 +249,7 @@ export function CrmCampaignsTab() {
             <button
               type="button"
               onClick={loadAll}
-              className="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -251,15 +257,15 @@ export function CrmCampaignsTab() {
             <button
               type="button"
               onClick={() => setWizardOpen(true)}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
-              CREATE WHATSAPP CAMPAIGN
+              Create WhatsApp Campaign
             </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-zinc-100">
+        <div className="flex items-center gap-5 overflow-x-auto border-t border-zinc-100 pt-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = navTab === item.id;
@@ -268,8 +274,10 @@ export function CrmCampaignsTab() {
                 key={item.id}
                 type="button"
                 onClick={() => setNavTab(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition ${
-                  active ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100'
+                className={`py-2.5 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer border-b-2 transition ${
+                  active
+                    ? 'border-[#0F5A54] text-[#0F5A54]'
+                    : 'border-transparent text-zinc-500 hover:text-zinc-900'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
