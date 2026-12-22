@@ -438,20 +438,39 @@ export function TemplatesSection({
 
   const handleUploadHeaderMedia = async (file: File | null) => {
     if (!file) return;
+    const lowerName = (file.name || '').toLowerCase();
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
+    const maxBytes = isVideo ? 16 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : 25 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      onToast(`File too large. Max ${isVideo ? '16 MB for video' : isImage ? '5 MB for image' : '25 MB for PDF'}.`, 'err');
+      return;
+    }
     setUploadingMedia(true);
     try {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('propertyId', 'template-media');
       const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
-      const d = await res.json();
-      if (d.success && d.url) {
+      const rawText = await res.text();
+      let d: any = null;
+      try {
+        d = JSON.parse(rawText);
+      } catch {
+        d = { success: false, error: res.status === 413 ? 'File exceeds server upload limit (413)' : `Upload failed (HTTP ${res.status})` };
+      }
+      if (res.ok && d?.success && d.url) {
         const abs = d.url.startsWith('/') ? `https://realestate.truedeal.in${d.url}` : d.url;
         setHeaderContent(abs);
-        onToast('Header media uploaded');
+        if (isVideo) setHeaderType('VIDEO');
+        else if (isImage) setHeaderType('IMAGE');
+        else setHeaderType('DOCUMENT');
+        onToast(`${isVideo ? 'Video' : isImage ? 'Photo' : 'Document'} uploaded`);
       } else {
-        onToast(d.error || 'Media upload failed', 'err');
+        onToast(d?.error || `Media upload failed (HTTP ${res.status})`, 'err');
       }
+    } catch (err: any) {
+      onToast(err?.message || 'Network error uploading media', 'err');
     } finally {
       setUploadingMedia(false);
     }
@@ -834,15 +853,36 @@ export function TemplatesSection({
                     </label>
                   ))}
                 </div>
-                {headerType !== 'NONE' && (
-                  <div className="flex gap-2">
-                    <input type="text" placeholder={headerType === 'TEXT' ? 'Header text...' : 'Media HTTPS URL...'} value={headerContent} onChange={(e) => setHeaderContent(e.target.value)} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200" />
-                    {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType) && (
-                      <label className="px-3 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer shrink-0">
-                        {uploadingMedia ? '...' : 'Upload'}
-                        <input type="file" accept="image/*,video/mp4,application/pdf" className="hidden" onChange={(e) => handleUploadHeaderMedia(e.target.files?.[0] || null)} />
+                {headerType === 'TEXT' && (
+                  <input type="text" placeholder="Header text..." value={headerContent} onChange={(e) => setHeaderContent(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+                )}
+                {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerType) && (
+                  <div className="space-y-2">
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleUploadHeaderMedia(e.dataTransfer.files?.[0] || null);
+                      }}
+                      className="border-2 border-dashed border-zinc-300 hover:border-[#0F5A54] rounded-xl p-4 text-center bg-zinc-50/70 transition"
+                    >
+                      <div className="text-xs font-bold text-zinc-700">
+                        {uploadingMedia ? 'Uploading media...' : `Drag & drop ${headerType.toLowerCase()} here, or click Browse`}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 mt-0.5">
+                        {headerType === 'VIDEO' ? 'MP4, MOV, WebM up to 16 MB' : headerType === 'IMAGE' ? 'JPG, PNG, WebP up to 5 MB' : 'PDF up to 25 MB'}
+                      </div>
+                      <label className="mt-2 inline-block px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white font-bold cursor-pointer">
+                        {uploadingMedia ? 'Uploading...' : `Browse ${headerType}`}
+                        <input
+                          type="file"
+                          accept={headerType === 'VIDEO' ? 'video/mp4,video/quicktime,video/webm,video/*' : headerType === 'IMAGE' ? 'image/*' : 'application/pdf'}
+                          className="hidden"
+                          onChange={(e) => handleUploadHeaderMedia(e.target.files?.[0] || null)}
+                        />
                       </label>
-                    )}
+                    </div>
+                    <input type="text" placeholder="Or paste media HTTPS URL..." value={headerContent} onChange={(e) => setHeaderContent(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
                   </div>
                 )}
               </div>

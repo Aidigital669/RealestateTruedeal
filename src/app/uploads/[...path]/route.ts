@@ -15,7 +15,10 @@ const MIME_MAP: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.pdf': 'application/pdf',
   '.mp4': 'video/mp4',
-  '.webm': 'video/webm'
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/x-m4v',
+  '.webm': 'video/webm',
+  '.3gp': 'video/3gpp'
 };
 
 function getMimeType(filePath: string): string {

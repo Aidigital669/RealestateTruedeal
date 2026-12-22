@@ -4,6 +4,43 @@ import path from 'path';
 import { saveImageIfBase64Async, persistUploadedFile } from '@/lib/image-storage';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const ALLOWED_MEDIA_EXTS: Record<string, { ext: string; mime: string; kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT' }> = {
+  '.jpg': { ext: '.jpg', mime: 'image/jpeg', kind: 'IMAGE' },
+  '.jpeg': { ext: '.jpg', mime: 'image/jpeg', kind: 'IMAGE' },
+  '.png': { ext: '.png', mime: 'image/png', kind: 'IMAGE' },
+  '.webp': { ext: '.webp', mime: 'image/webp', kind: 'IMAGE' },
+  '.gif': { ext: '.gif', mime: 'image/gif', kind: 'IMAGE' },
+  '.svg': { ext: '.svg', mime: 'image/svg+xml', kind: 'IMAGE' },
+  '.mp4': { ext: '.mp4', mime: 'video/mp4', kind: 'VIDEO' },
+  '.mov': { ext: '.mov', mime: 'video/quicktime', kind: 'VIDEO' },
+  '.m4v': { ext: '.m4v', mime: 'video/x-m4v', kind: 'VIDEO' },
+  '.webm': { ext: '.webm', mime: 'video/webm', kind: 'VIDEO' },
+  '.3gp': { ext: '.3gp', mime: 'video/3gpp', kind: 'VIDEO' },
+  '.pdf': { ext: '.pdf', mime: 'application/pdf', kind: 'DOCUMENT' }
+};
+
+function resolveMediaMeta(file: File): { ext: string; mime: string; kind: 'IMAGE' | 'VIDEO' | 'DOCUMENT' } {
+  const originalExt = path.extname(file.name || '').toLowerCase();
+  if (originalExt && ALLOWED_MEDIA_EXTS[originalExt]) {
+    const entry = ALLOWED_MEDIA_EXTS[originalExt];
+    return { ext: entry.ext, mime: file.type || entry.mime, kind: entry.kind };
+  }
+  const t = (file.type || '').toLowerCase();
+  if (t.startsWith('video/')) {
+    const sub = t.split('/')[1]?.split(';')[0] || 'mp4';
+    const ext = sub === 'quicktime' ? '.mov' : sub === 'webm' ? '.webm' : '.mp4';
+    return { ext, mime: t, kind: 'VIDEO' };
+  }
+  if (t === 'application/pdf') {
+    return { ext: '.pdf', mime: 'application/pdf', kind: 'DOCUMENT' };
+  }
+  if (t === 'image/png') return { ext: '.png', mime: 'image/png', kind: 'IMAGE' };
+  if (t === 'image/webp') return { ext: '.webp', mime: 'image/webp', kind: 'IMAGE' };
+  if (t === 'image/gif') return { ext: '.gif', mime: 'image/gif', kind: 'IMAGE' };
+  return { ext: '.jpg', mime: t || 'image/jpeg', kind: 'IMAGE' };
+}
 
 const TARGET_DIR = path.join(process.cwd(), 'public', 'uploads', 'properties');
 const ANV_TARGET_DIR = path.resolve('d:/AiDigitals_Projects/AnvReality/public/uploads/properties');
@@ -54,10 +91,10 @@ export async function POST(req: NextRequest) {
       const buffer = Buffer.from(bytes);
 
       ensureDirectories();
-      const originalExt = path.extname(file.name || '').toLowerCase() || '.jpg';
-      const cleanExt = ['.jpg', '.jpeg', '.png', '.webp', '.svg'].includes(originalExt) ? (originalExt === '.jpeg' ? '.jpg' : originalExt) : '.jpg';
+      const { ext: cleanExt, mime: mimeType, kind: mediaType } = resolveMediaMeta(file);
       const safePropId = String(propertyId).replace(/[^a-zA-Z0-9_-]/g, '');
-      const filename = `prop_${safePropId}_img_${Date.now()}_${Math.floor(Math.random() * 1000)}${cleanExt}`;
+      const kindPrefix = mediaType === 'VIDEO' ? 'vid' : mediaType === 'DOCUMENT' ? 'doc' : 'img';
+      const filename = `prop_${safePropId}_${kindPrefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}${cleanExt}`;
       const filePath = path.join(TARGET_DIR, filename);
 
       fs.writeFileSync(filePath, buffer);
@@ -71,12 +108,17 @@ export async function POST(req: NextRequest) {
       }
 
       const fileUrl = `/uploads/properties/${filename}`;
-      const mimeType = file.type || (cleanExt === '.png' ? 'image/png' : cleanExt === '.webp' ? 'image/webp' : 'image/jpeg');
 
       // Persist to Postgres database
       await persistUploadedFile(fileUrl, filename, mimeType, buffer.toString('base64'), buffer.length);
 
-      return NextResponse.json({ success: true, url: fileUrl });
+      return NextResponse.json({
+        success: true,
+        url: fileUrl,
+        mimeType,
+        mediaType,
+        sizeBytes: buffer.length
+      });
     }
 
     return NextResponse.json({ success: false, error: 'Unsupported Content-Type' }, { status: 400 });

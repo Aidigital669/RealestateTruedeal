@@ -238,8 +238,9 @@ export function CampaignWizardModal({
 
   const handleUploadMedia = async (file: File | null) => {
     if (!file) return;
-    const isVideo = file.type.startsWith('video/');
-    const isImage = file.type.startsWith('image/');
+    const lowerName = (file.name || '').toLowerCase();
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
     const maxBytes = isVideo ? 16 * 1024 * 1024 : isImage ? 5 * 1024 * 1024 : 25 * 1024 * 1024;
     if (file.size > maxBytes) {
       onToast(`File too large. Max ${isVideo ? '16 MB for video' : isImage ? '5 MB for image' : '25 MB for PDF'}.`, 'err');
@@ -251,17 +252,25 @@ export function CampaignWizardModal({
       fd.append('file', file);
       fd.append('propertyId', 'campaign-media');
       const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (data.success && data.url) {
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { success: false, error: res.status === 413 ? 'File exceeds server upload limit (413)' : `Upload failed (HTTP ${res.status})` };
+      }
+      if (res.ok && data?.success && data.url) {
         const abs = data.url.startsWith('/') ? `https://realestate.truedeal.in${data.url}` : data.url;
-        const detectedType = isVideo ? 'VIDEO' : isImage ? 'IMAGE' : 'DOCUMENT';
+        const detectedType = data.mediaType || (isVideo ? 'VIDEO' : isImage ? 'IMAGE' : 'DOCUMENT');
         setMediaType(detectedType);
         setMediaUrl(abs);
         setMediaFileName(file.name);
-        onToast(`${detectedType} uploaded`);
+        onToast(`${detectedType} uploaded successfully`);
       } else {
-        onToast(data.error || 'Upload failed', 'err');
+        onToast(data?.error || `Upload failed (HTTP ${res.status})`, 'err');
       }
+    } catch (err: any) {
+      onToast(err?.message || 'Network error while uploading file', 'err');
     } finally {
       setUploadingMedia(false);
     }
