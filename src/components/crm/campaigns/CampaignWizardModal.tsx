@@ -36,6 +36,7 @@ interface CampaignWizardModalProps {
   contacts: any[];
   onRefreshAll: () => Promise<void>;
   onToast: (msg: string, type?: 'ok' | 'err') => void;
+  onNavigateToCreateTemplate?: () => void;
 }
 
 export function CampaignWizardModal({
@@ -46,7 +47,8 @@ export function CampaignWizardModal({
   properties,
   contacts,
   onRefreshAll,
-  onToast
+  onToast,
+  onNavigateToCreateTemplate
 }: CampaignWizardModalProps) {
   // 'entry' = Interakt Pre-Builder Modal ("Create Campaign Image & Content")
   // 'builder' = Interakt Accordion Campaign Builder
@@ -1183,7 +1185,11 @@ export function CampaignWizardModal({
                   onClick={() => {
                     setSelectTplModalOpen(false);
                     handleClose();
-                    onToast('Open the Templates tab to create & submit a new template');
+                    if (onNavigateToCreateTemplate) {
+                      onNavigateToCreateTemplate();
+                    } else {
+                      onToast('Open the Templates tab to create & submit a new template');
+                    }
                   }}
                   className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-bold cursor-pointer"
                 >

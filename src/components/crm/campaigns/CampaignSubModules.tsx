@@ -363,16 +363,27 @@ const TEMPLATE_LIBRARY_CATEGORIES = [
 export function TemplatesSection({
   templates,
   onRefreshAll,
-  onToast
+  onToast,
+  initialCreateMode,
+  onConsumeInitialCreate
 }: {
   templates: any[];
   onRefreshAll: () => Promise<void>;
   onToast: (msg: string, type?: 'ok' | 'err') => void;
+  initialCreateMode?: boolean;
+  onConsumeInitialCreate?: () => void;
 }) {
-  const [viewMode, setViewMode] = useState<'list' | 'create'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'create'>(initialCreateMode ? 'create' : 'list');
   const [tab, setTab] = useState<'LIBRARY' | 'ACTIVE' | 'PENDING' | 'DELETED'>('LIBRARY');
   const [searchTerm, setSearchTerm] = useState('');
   const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    if (initialCreateMode) {
+      setViewMode('create');
+      onConsumeInitialCreate?.();
+    }
+  }, [initialCreateMode, onConsumeInitialCreate]);
 
   // Builder state
   const [name, setName] = useState('');
@@ -541,10 +552,11 @@ export function TemplatesSection({
               .filter((b) => b.text.trim())
               .slice(0, 10)
               .map((b) => ({
-                type: b.type === 'COPY_CODE' ? 'QUICK_REPLY' : b.type,
+                type: b.type,
                 text: b.text.trim().slice(0, 25),
                 ...(b.type === 'URL' && b.url ? { url: b.url.trim() } : {}),
-                ...(b.type === 'PHONE_NUMBER' && b.phone_number ? { phone_number: b.phone_number.trim() } : {})
+                ...(b.type === 'PHONE_NUMBER' && b.phone_number ? { phone_number: b.phone_number.trim() } : {}),
+                ...(b.type === 'COPY_CODE' && b.code ? { code: b.code.trim() } : {})
               }));
 
       const res = await fetch('/api/crm/whatsapp/templates/create', {

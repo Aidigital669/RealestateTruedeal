@@ -72,6 +72,7 @@ const LIST_TABS = [
 
 export function CrmCampaignsTab() {
   const [navTab, setNavTab] = useState<CampaignNavTab>('overview');
+  const [openCreateTemplate, setOpenCreateTemplate] = useState(false);
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [stats, setStats] = useState<any>({});
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
@@ -543,7 +544,15 @@ export function CrmCampaignsTab() {
       {navTab === 'audiences' && <AudiencesSection segments={segments} onRefreshAll={loadAll} onToast={showToast} />}
 
       {/* 5. TEMPLATES */}
-      {navTab === 'templates' && <TemplatesSection templates={templates} onRefreshAll={loadAll} onToast={showToast} />}
+      {navTab === 'templates' && (
+        <TemplatesSection
+          templates={templates}
+          onRefreshAll={loadAll}
+          onToast={showToast}
+          initialCreateMode={openCreateTemplate}
+          onConsumeInitialCreate={() => setOpenCreateTemplate(false)}
+        />
+      )}
 
       {/* 6. REPORTS */}
       {navTab === 'reports' && <ReportsSection campaigns={campaigns} />}
@@ -563,6 +572,11 @@ export function CrmCampaignsTab() {
         contacts={contacts}
         onRefreshAll={loadAll}
         onToast={showToast}
+        onNavigateToCreateTemplate={() => {
+          setWizardOpen(false);
+          setOpenCreateTemplate(true);
+          setNavTab('templates');
+        }}
       />
 
       <CampaignDetailModal
