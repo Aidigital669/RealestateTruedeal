@@ -190,18 +190,19 @@ export async function evaluateAudience(filters: AudienceFilters = {}): Promise<{
   const excludeNoConsent = filters.excludeNoConsent !== false;
   const excludeSuppressed = filters.excludeSuppressed !== false;
 
-  const selectedSet = Array.isArray(filters.selectedContactIds) && filters.selectedContactIds.length > 0
-    ? new Set(filters.selectedContactIds.map(Number))
+  const hasExplicitSelection = Array.isArray(filters.selectedContactIds);
+  const selectedSet = hasExplicitSelection
+    ? new Set(filters.selectedContactIds!.map(Number))
     : null;
   const excludedSet = Array.isArray(filters.excludedContactIds) && filters.excludedContactIds.length > 0
     ? new Set(filters.excludedContactIds.map(Number))
     : new Set<number>();
 
   const matchedLeads = unifiedCandidates.filter((l: any) => {
-    if (selectedSet) {
+    if (selectedSet !== null) {
       return l.contactId !== null && selectedSet.has(Number(l.contactId));
     }
-    if (filters.allEligible) return true;
+    if (filters.allEligible === true) return true;
 
     const checks: boolean[] = [];
     const locText = `${l.location || ''} ${l.city || ''} ${l.locality || ''} ${l.dna?.preferredLocations || ''}`.toLowerCase();
@@ -266,7 +267,7 @@ export async function evaluateAudience(filters: AudienceFilters = {}): Promise<{
       checks.push(filters.tags.some((t) => leadTags.includes(t.toLowerCase())));
     }
 
-    if (checks.length === 0) return true;
+    if (checks.length === 0) return Boolean(filters.allEligible);
     return logic === 'OR' ? checks.some(Boolean) : checks.every(Boolean);
   });
 

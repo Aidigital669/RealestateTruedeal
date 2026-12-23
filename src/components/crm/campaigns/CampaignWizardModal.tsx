@@ -273,17 +273,31 @@ export function CampaignWizardModal({
     }
   };
 
-  const buildAudienceFilters = () => {
-    if (audienceMethod === 'segment' && selectedSegmentId) {
-      const seg = segments.find((s) => String(s.id) === selectedSegmentId);
-      if (seg?.filters) {
-        const parsed = typeof seg.filters === 'string' ? JSON.parse(seg.filters) : seg.filters;
-        return { ...parsed, excludedContactIds };
+  const buildAudienceFilters = (overrideSelectedIds?: number[]) => {
+    if (audienceMethod === 'segment') {
+      if (selectedSegmentId) {
+        const seg = segments.find((s) => String(s.id) === selectedSegmentId);
+        if (seg?.filters) {
+          const parsed = typeof seg.filters === 'string' ? JSON.parse(seg.filters) : seg.filters;
+          return { ...parsed, excludedContactIds };
+        }
       }
+      return { allEligible: false, selectedContactIds: [], excludedContactIds };
+    }
+    if (audienceMethod === 'manual' || audienceMethod === 'csv') {
+      return {
+        allEligible: false,
+        selectedContactIds: overrideSelectedIds ?? selectedContactIds,
+        excludedContactIds,
+        excludeInvalid: true,
+        excludeDuplicates: true,
+        excludeOptedOut: true,
+        excludeNoConsent: true,
+        excludeSuppressed: true
+      };
     }
     return {
       allEligible: audienceMethod === 'filters' ? allEligible : false,
-      selectedContactIds: (audienceMethod === 'manual' || audienceMethod === 'csv') && selectedContactIds.length > 0 ? selectedContactIds : undefined,
       excludedContactIds,
       city: fCity || undefined,
       propertyType: fPropertyType || undefined,
@@ -299,13 +313,13 @@ export function CampaignWizardModal({
     };
   };
 
-  const handleEvaluateAudience = async () => {
+  const handleEvaluateAudience = async (overrideSelectedIds?: number[]) => {
     setEvaluating(true);
     try {
       const res = await fetch('/api/crm/contacts/segments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filters: buildAudienceFilters() })
+        body: JSON.stringify({ filters: buildAudienceFilters(overrideSelectedIds) })
       });
       const data = await res.json();
       if (data.success) setAudienceEval(data);
@@ -378,9 +392,11 @@ export function CampaignWizardModal({
         if (d?.success && d?.contact?.id) addedIds.push(d.contact.id);
       }
 
-      setSelectedContactIds((prev) => Array.from(new Set([...prev, ...addedIds])));
+      const uniqueAdded = Array.from(new Set(addedIds));
+      setSelectedContactIds(uniqueAdded);
       await onRefreshAll();
-      onToast(`Imported & selected ${addedIds.length} contacts`);
+      await handleEvaluateAudience(uniqueAdded);
+      onToast(`Imported & selected ${uniqueAdded.length} contacts`);
     } finally {
       setUploadingCsv(false);
     }
@@ -406,9 +422,11 @@ export function CampaignWizardModal({
       const d = await r.json().catch(() => null);
       if (d?.success && d?.contact?.id) addedIds.push(d.contact.id);
     }
-    setSelectedContactIds((prev) => Array.from(new Set([...prev, ...addedIds])));
+    const nextIds = Array.from(new Set([...selectedContactIds, ...addedIds]));
+    setSelectedContactIds(nextIds);
     setManualPhonesText('');
     await onRefreshAll();
+    await handleEvaluateAudience(nextIds);
     onToast(`Added & selected ${addedIds.length} contacts`);
   };
 
@@ -1019,7 +1037,7 @@ export function CampaignWizardModal({
 
                   <div className="flex items-center justify-between gap-2 pt-2">
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={handleEvaluateAudience} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
+                      <button type="button" onClick={() => handleEvaluateAudience()} className="px-4 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
                         {evaluating ? 'Calculating...' : 'Calculate Eligible Audience'}
                       </button>
                       {audienceEval && (
