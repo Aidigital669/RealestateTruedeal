@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   compress: true,
   serverExternalPackages: ['pdf-parse', '@napi-rs/canvas', 'pg'],
   experimental: {
-    proxyClientMaxBodySize: '50mb',
+    proxyClientMaxBodySize: '500mb',
     optimizePackageImports: [
       'lucide-react',
       'date-fns',

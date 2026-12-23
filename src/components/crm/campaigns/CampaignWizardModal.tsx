@@ -243,11 +243,6 @@ export function CampaignWizardModal({
     const lowerName = (file.name || '').toLowerCase();
     const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
-    const maxBytes = 50 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      onToast('File too large. Max upload size is 50 MB.', 'err');
-      return;
-    }
     setUploadingMedia(true);
     try {
       const fd = new FormData();

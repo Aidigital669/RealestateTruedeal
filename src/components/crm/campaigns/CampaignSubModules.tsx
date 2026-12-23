@@ -452,11 +452,6 @@ export function TemplatesSection({
     const lowerName = (file.name || '').toLowerCase();
     const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/.test(lowerName);
     const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg)$/.test(lowerName);
-    const maxBytes = 50 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      onToast('File too large. Max upload size is 50 MB.', 'err');
-      return;
-    }
     setUploadingMedia(true);
     try {
       const fd = new FormData();
@@ -882,7 +877,7 @@ export function TemplatesSection({
                         {uploadingMedia ? 'Uploading media...' : `Drag & drop ${headerType.toLowerCase()} here, or click Browse`}
                       </div>
                       <div className="text-[11px] text-zinc-400 mt-0.5">
-                        {headerType === 'VIDEO' ? 'MP4, MOV, WebM up to 50 MB' : headerType === 'IMAGE' ? 'JPG, PNG, WebP up to 50 MB' : 'PDF up to 50 MB'}
+                        {headerType === 'VIDEO' ? 'MP4, MOV, WebM' : headerType === 'IMAGE' ? 'JPG, PNG, WebP' : 'PDF Document'}
                       </div>
                       <label className="mt-2 inline-block px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white font-bold cursor-pointer">
                         {uploadingMedia ? 'Uploading...' : `Browse ${headerType}`}
@@ -904,9 +899,14 @@ export function TemplatesSection({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="font-bold text-zinc-700">{templateKind === 'carousel' ? 'Carousel Intro Message Body *' : 'Body *'}</label>
-                <button type="button" onClick={addVariableToBody} className="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-[11px] cursor-pointer">
-                  + Add Variable
-                </button>
+                <div className="flex items-center gap-2">
+                  <span className={`text-[11px] font-mono ${bodyText.length > 1024 ? 'text-amber-600 font-bold' : 'text-zinc-400'}`}>
+                    {bodyText.length} / 1024 (Meta limit)
+                  </span>
+                  <button type="button" onClick={addVariableToBody} className="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-[11px] cursor-pointer">
+                    + Add Variable
+                  </button>
+                </div>
               </div>
               <textarea rows={3} value={bodyText} onChange={(e) => setBodyText(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 font-mono text-[11px]" />
             </div>
