@@ -692,6 +692,14 @@ export function CampaignWizardModal({
             <span>Eligible Contacts:</span>
             <strong className="text-zinc-950">{audienceEval?.eligibleCount ?? '—'}</strong>
           </div>
+          <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] text-zinc-600">
+            <span>Est. Meta Cost:</span>
+            <strong className="text-zinc-950">
+              {audienceEval?.eligibleCount
+                ? `₹${(audienceEval.eligibleCount * (String(selectedTemplate?.category || 'MARKETING').toUpperCase() === 'UTILITY' ? 0.12 : 0.78)).toFixed(2)}`
+                : '--'}
+            </strong>
+          </div>
           <button
             type="button"
             disabled={submitting}
