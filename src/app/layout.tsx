@@ -80,24 +80,39 @@ export default function RootLayout({
     >
       <head>
         <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
-        {/* Google Tag Manager (GTM-KPGR7QT3) */}
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KPGR7QT3" />
+        {/* Google Tag Manager */}
         <script
-          id="google-tag-gtag"
+          id="google-tag-manager"
           dangerouslySetInnerHTML={{
             __html: `
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
+              (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+              new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+              j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+              'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+              })(window,document,'script','dataLayer','GTM-KPGR7QT3');
             `,
           }}
         />
+        {/* End Google Tag Manager */}
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://images.unsplash.com" />
         <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
       </head>
       <body className="min-h-full flex flex-col w-full max-w-full" suppressHydrationWarning>
+        {/* Google Tag Manager (noscript) */}
+        <noscript>
+          <iframe
+            src="https://www.googletagmanager.com/ns.html?id=GTM-KPGR7QT3"
+            height="0"
+            width="0"
+            style={{ display: 'none', visibility: 'hidden' }}
+          />
+        </noscript>
+        {/* End Google Tag Manager (noscript) */}
         <SavedPropertiesProvider>
           <PropertyComparisonProvider>
             {children}

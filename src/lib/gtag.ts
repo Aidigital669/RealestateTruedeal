@@ -1,28 +1,23 @@
-// Google Analytics (gtag.js) utility functions
+// Google Tag Manager & GA4 (dataLayer + gtag) utility functions
 
-export const GA_MEASUREMENT_ID =
-  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-VXHM9WXKHR';
+export const GTM_ID = 'GTM-KPGR7QT3';
 
-function callGtag(...args: any[]) {
+function pushDataLayer(payload: Record<string, any>) {
   if (typeof window === 'undefined') return;
   const w = window as any;
-  if (typeof w.gtag === 'function') {
-    w.gtag(...args);
-    return;
-  }
-  // Queue into dataLayer even if gtag.js is still downloading
   w.dataLayer = w.dataLayer || [];
-  w.dataLayer.push(arguments);
+  w.dataLayer.push(payload);
 }
 
 // Log page views (for SPA client-side transitions)
 export const pageview = (url: string) => {
-  callGtag('config', GA_MEASUREMENT_ID, {
+  pushDataLayer({
+    event: 'page_view',
     page_path: url,
   });
 };
 
-// Log custom GA4 events (e.g. lead form, phone call, enquiry, button click)
+// Log custom events (e.g. lead form, phone call, enquiry, button click) to GTM dataLayer
 export const trackEvent = ({
   action,
   category,
@@ -36,10 +31,12 @@ export const trackEvent = ({
   value?: number;
   params?: Record<string, any>;
 }) => {
-  callGtag('event', action, {
+  const payload = {
+    event: action,
     ...(category ? { event_category: category } : {}),
     ...(label ? { event_label: label } : {}),
     ...(value !== undefined ? { value } : {}),
     ...params,
-  });
+  };
+  pushDataLayer(payload);
 };
