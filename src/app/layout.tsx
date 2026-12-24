@@ -79,8 +79,9 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} min-h-full antialiased w-full`}
     >
       <head>
-        {/* Google Tag Manager (GTM-KPGR7QT3) — immediately after <head> */}
+        {/* Google Tag Manager (GTM-KPGR7QT3) & Google Analytics (G-HR6MQBMZTT) */}
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KPGR7QT3" />
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-HR6MQBMZTT" />
         <script
           id="google-tag-manager"
           dangerouslySetInnerHTML={{
@@ -88,6 +89,7 @@ export default function RootLayout({
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
+              gtag('config', 'G-HR6MQBMZTT');
               window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
             `,
           }}
