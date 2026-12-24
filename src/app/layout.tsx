@@ -79,8 +79,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} min-h-full antialiased w-full`}
     >
       <head>
-        <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
-        {/* Google Tag Manager */}
+        {/* Google Tag Manager (GTM-KPGR7QT3) — immediately after <head> */}
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KPGR7QT3" />
         <script
           id="google-tag-manager"
@@ -93,7 +92,7 @@ export default function RootLayout({
             `,
           }}
         />
-        {/* End Google Tag Manager */}
+        <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://images.unsplash.com" />
         <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
