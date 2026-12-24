@@ -236,8 +236,40 @@ export default async function Home(props: {
     ]
   };
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://realestate.truedeal.in';
+  const homeJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'RealEstateAgent',
+        name: 'TrueDeal Realty',
+        url: siteUrl,
+        logo: `${siteUrl}/Logoo.png`,
+        telephone: '+91-93730-20701',
+        areaServed: {
+          '@type': 'City',
+          name: 'Pune',
+        },
+      },
+      {
+        '@type': 'WebSite',
+        name: 'Real Estate | TrueDeal',
+        url: siteUrl,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${siteUrl}/properties?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-zinc-50 font-sans text-zinc-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
       {/* 1. Header with Login & Consultation Integration */}
       <PublicHeader />
 
