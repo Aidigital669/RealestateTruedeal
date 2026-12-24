@@ -81,7 +81,8 @@ export default function RootLayout({
     >
       <head>
         <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
-        {/* Google tag (gtag.js) */}
+        {/* Google Tag Manager (GTM-WMBNRZT7) & Google tag (gtag.js) */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WMBNRZT7" />
         <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
         <script
           id="google-tag-gtag"

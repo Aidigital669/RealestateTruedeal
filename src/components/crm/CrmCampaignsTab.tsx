@@ -20,6 +20,7 @@ import {
   Settings,
   CheckCircle2,
   AlertTriangle,
+  Wallet,
   X
 } from 'lucide-react';
 import CrmContactsTab from './CrmContactsTab';
@@ -80,6 +81,7 @@ export function CrmCampaignsTab() {
   const [segments, setSegments] = useState<any[]>([]);
   const [properties, setProperties] = useState<any[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
+  const [metaCredits, setMetaCredits] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null);
 
@@ -103,12 +105,13 @@ export function CrmCampaignsTab() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cRes, tRes, sRes, ctRes, pRes] = await Promise.all([
+      const [cRes, tRes, sRes, ctRes, pRes, crRes] = await Promise.all([
         fetch('/api/crm/campaigns'),
         fetch('/api/crm/whatsapp/templates'),
         fetch('/api/crm/contacts/segments'),
         fetch('/api/crm/contacts'),
-        fetch('/api/properties?limit=40').catch(() => null)
+        fetch('/api/properties?limit=40').catch(() => null),
+        fetch('/api/crm/whatsapp/credits').catch(() => null)
       ]);
 
       const cData = await cRes.json().catch(() => null);
@@ -126,6 +129,10 @@ export function CrmCampaignsTab() {
       if (pRes && pRes.ok) {
         const pData = await pRes.json().catch(() => null);
         if (pData?.success) setProperties(pData.properties || []);
+      }
+      if (crRes && crRes.ok) {
+        const crData = await crRes.json().catch(() => null);
+        if (crData?.success) setMetaCredits(crData);
       }
     } finally {
       setLoading(false);
@@ -246,7 +253,24 @@ export function CrmCampaignsTab() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setNavTab('settings')}
+              title={metaCredits?.note || 'Live Meta WhatsApp Cloud API Quota & Monthly Spend'}
+              className="px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Wallet className="w-3.5 h-3.5 text-[#0F5A54]" />
+              <span className="text-zinc-500 font-semibold">Meta Spend (Mo):</span>
+              <strong className="text-zinc-950">
+                {metaCredits?.monthSpend !== null && metaCredits?.monthSpend !== undefined
+                  ? `${metaCredits.currencySymbol || '₹'}${metaCredits.monthSpend}`
+                  : `${metaCredits?.monthConversations ?? 0} msgs`}
+              </strong>
+              <span className="text-zinc-300">|</span>
+              <span className="text-zinc-500 font-semibold">Tier:</span>
+              <strong className="text-[#0F5A54]">{metaCredits?.messagingLimitLabel || 'Checking...'}</strong>
+            </button>
             <button
               type="button"
               onClick={loadAll}
