@@ -16,7 +16,6 @@ const geistMono = Geist_Mono({
 });
 
 const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://anvreeality.com';
-const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-VXHM9WXKHR';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -81,9 +80,8 @@ export default function RootLayout({
     >
       <head>
         <meta name="business-profile-verification" content="aQBSflTMxTG_fdJI-2nj3rnr0zV1zG7FA5M_TT3gIsk" />
-        {/* Google Tag Manager (GTM-WMBNRZT7) & Google tag (gtag.js) */}
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WMBNRZT7" />
-        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
+        {/* Google Tag Manager (GTM-KPGR7QT3) */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KPGR7QT3" />
         <script
           id="google-tag-gtag"
           dangerouslySetInnerHTML={{
@@ -91,7 +89,6 @@ export default function RootLayout({
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
-              gtag('config', '${GA_MEASUREMENT_ID}');
             `,
           }}
         />
