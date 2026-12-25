@@ -1638,6 +1638,17 @@ export function SettingsSection({ onToast }: { onToast: (msg: string, type?: 'ok
   const [countryCode, setCountryCode] = useState('+91');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [maxRetries, setMaxRetries] = useState(2);
+  const [permissions, setPermissions] = useState<Record<string, boolean>>({
+    adminFullAccess: true,
+    managerCanCreateCampaign: true,
+    managerCanLaunchCampaign: true,
+    managerCanManageTemplates: true,
+    execCanViewCampaigns: true,
+    execCanCreateDraft: true,
+    execCanLaunchCampaign: false,
+    execCanImportContacts: true,
+    execCanManageTemplates: false
+  });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -1649,6 +1660,9 @@ export function SettingsSection({ onToast }: { onToast: (msg: string, type?: 'ok
           if (d.settings?.default_country_code) setCountryCode(d.settings.default_country_code);
           if (d.settings?.timezone) setTimezone(d.settings.timezone);
           if (d.settings?.default_max_retries !== undefined) setMaxRetries(d.settings.default_max_retries);
+          if (d.settings?.permissions && typeof d.settings.permissions === 'object') {
+            setPermissions((prev) => ({ ...prev, ...d.settings.permissions }));
+          }
         }
       });
   }, []);
@@ -1659,10 +1673,15 @@ export function SettingsSection({ onToast }: { onToast: (msg: string, type?: 'ok
       const res = await fetch('/api/crm/whatsapp/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ defaultCountryCode: countryCode, timezone, defaultMaxRetries: maxRetries })
+        body: JSON.stringify({
+          defaultCountryCode: countryCode,
+          timezone,
+          defaultMaxRetries: maxRetries,
+          permissions
+        })
       });
       const d = await res.json();
-      onToast(d.success ? 'Campaign settings saved' : d.error || 'Failed to save', d.success ? 'ok' : 'err');
+      onToast(d.success ? 'Campaign settings & permissions saved' : d.error || 'Failed to save', d.success ? 'ok' : 'err');
     } finally {
       setSaving(false);
     }
@@ -1671,59 +1690,100 @@ export function SettingsSection({ onToast }: { onToast: (msg: string, type?: 'ok
   const conn = data?.connection || {};
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
-      <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-        <div className="font-black text-sm text-zinc-950 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" /> WhatsApp Provider Connection
+    <div className="space-y-5 text-xs">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+          <div className="font-black text-sm text-zinc-950 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> WhatsApp Provider Connection
+          </div>
+          <div className="space-y-2">
+            <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+              <span className="text-zinc-500">Provider</span>
+              <strong>{conn.provider || 'Meta WhatsApp Cloud API'}</strong>
+            </div>
+            <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+              <span className="text-zinc-500">API Status</span>
+              <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                {conn.apiConfigured ? <><CheckCircle2 className="w-3.5 h-3.5" /> Connected</> : <><AlertCircle className="w-3.5 h-3.5 text-amber-600" /> Configure .env.local</>}
+              </span>
+            </div>
+            <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+              <span className="text-zinc-500">WABA ID (Masked)</span>
+              <strong className="font-mono">{conn.wabaIdMasked || '—'}</strong>
+            </div>
+            <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+              <span className="text-zinc-500">Phone Number ID (Masked)</span>
+              <strong className="font-mono">{conn.phoneNumberIdMasked || '—'}</strong>
+            </div>
+            <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
+              <span className="text-zinc-500">n8n Orchestrator</span>
+              <strong>{conn.n8nOrchestratorConnected ? 'Connected (WF-18/19/20)' : 'Not Configured'}</strong>
+            </div>
+          </div>
         </div>
-        <div className="space-y-2">
-          <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-            <span className="text-zinc-500">Provider</span>
-            <strong>{conn.provider || 'Meta WhatsApp Cloud API'}</strong>
-          </div>
-          <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-            <span className="text-zinc-500">API Status</span>
-            <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
-              {conn.apiConfigured ? <><CheckCircle2 className="w-3.5 h-3.5" /> Connected</> : <><AlertCircle className="w-3.5 h-3.5 text-amber-600" /> Configure .env.local</>}
-            </span>
-          </div>
-          <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-            <span className="text-zinc-500">WABA ID (Masked)</span>
-            <strong className="font-mono">{conn.wabaIdMasked || '—'}</strong>
-          </div>
-          <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-            <span className="text-zinc-500">Phone Number ID (Masked)</span>
-            <strong className="font-mono">{conn.phoneNumberIdMasked || '—'}</strong>
-          </div>
-          <div className="flex justify-between p-2.5 rounded-xl bg-zinc-50 border border-zinc-200">
-            <span className="text-zinc-500">n8n Orchestrator</span>
-            <strong>{conn.n8nOrchestratorConnected ? 'Connected (WF-18/19/20)' : 'Not Configured'}</strong>
+
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
+          <div className="font-black text-sm text-zinc-950">Default Sending &amp; Retry Preferences</div>
+          <div className="space-y-3">
+            <div>
+              <label className="font-bold block mb-1">Default Country Code</label>
+              <input type="text" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Default Timezone</label>
+              <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                <option value="Asia/Dubai">Asia/Dubai (GST)</option>
+                <option value="UTC">UTC</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">Default Max Retry Attempts</label>
+              <input type="number" min={0} max={5} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+            </div>
+            <button type="button" onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
+              {saving ? 'Saving...' : 'Save Settings & Permissions'}
+            </button>
           </div>
         </div>
       </div>
 
+      {/* Role-Based Campaign Permissions */}
       <div className="bg-white rounded-2xl border border-zinc-200 p-5 space-y-3">
-        <div className="font-black text-sm text-zinc-950">Default Sending & Retry Preferences</div>
-        <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <label className="font-bold block mb-1">Default Country Code</label>
-            <input type="text" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
+            <div className="font-black text-sm text-zinc-950">Campaign &amp; Role-Based Permissions</div>
+            <div className="text-[11px] text-zinc-500">Control which CRM roles can create, approve, launch bulk WhatsApp campaigns, import contacts, or submit Meta templates</div>
           </div>
-          <div>
-            <label className="font-bold block mb-1">Default Timezone</label>
-            <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white">
-              <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
-              <option value="Asia/Dubai">Asia/Dubai (GST)</option>
-              <option value="UTC">UTC</option>
-            </select>
-          </div>
-          <div>
-            <label className="font-bold block mb-1">Default Max Retry Attempts</label>
-            <input type="number" min={0} max={5} value={maxRetries} onChange={(e) => setMaxRetries(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-zinc-200" />
-          </div>
-          <button type="button" onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-xl bg-zinc-900 text-white font-bold cursor-pointer">
-            {saving ? 'Saving...' : 'Save Settings'}
+          <button type="button" onClick={handleSave} disabled={saving} className="px-4 py-1.5 rounded-xl bg-[#0F5A54] text-white font-bold cursor-pointer">
+            {saving ? 'Saving...' : 'Save Permissions'}
           </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          {[
+            { key: 'managerCanCreateCampaign', label: 'Sales Manager: Create & Edit Campaigns' },
+            { key: 'managerCanLaunchCampaign', label: 'Sales Manager: Launch Bulk Broadcasts' },
+            { key: 'managerCanManageTemplates', label: 'Sales Manager: Create & Submit Meta Templates' },
+            { key: 'execCanViewCampaigns', label: 'Sales Executive: View Campaigns & Analytics' },
+            { key: 'execCanCreateDraft', label: 'Sales Executive: Create Campaign Drafts' },
+            { key: 'execCanLaunchCampaign', label: 'Sales Executive: Launch Bulk Broadcasts Directly' },
+            { key: 'execCanImportContacts', label: 'Sales Executive: Import Excel / CSV Contacts' },
+            { key: 'execCanManageTemplates', label: 'Sales Executive: Submit New Meta Templates' }
+          ].map((perm) => (
+            <label
+              key={perm.key}
+              className="flex items-center justify-between gap-3 p-3 rounded-xl border border-zinc-200 bg-zinc-50/70 cursor-pointer hover:bg-white"
+            >
+              <span className="font-semibold text-zinc-800">{perm.label}</span>
+              <input
+                type="checkbox"
+                checked={Boolean(permissions[perm.key])}
+                onChange={(e) => setPermissions((p) => ({ ...p, [perm.key]: e.target.checked }))}
+                className="w-4 h-4 accent-[#0F5A54]"
+              />
+            </label>
+          ))}
         </div>
       </div>
     </div>

@@ -81,6 +81,10 @@ import { CrmCustomersTab } from '@/components/crm/CrmCustomersTab';
 import { CrmSiteVisitsTab } from '@/components/crm/CrmSiteVisitsTab';
 import { CrmEmployeesTab } from '@/components/crm/CrmEmployeesTab';
 import { CrmCallsTab } from '@/components/crm/CrmCallsTab';
+import { CrmCampaignsTab } from '@/components/crm/CrmCampaignsTab';
+import { CrmWhatsAppTab } from '@/components/crm/CrmWhatsAppTab';
+import { CrmFollowupsTab } from '@/components/crm/CrmFollowupsTab';
+import CrmContactsTab from '@/components/crm/CrmContactsTab';
 import { CrmKpiGrid } from '@/components/crm/CrmKpiGrid';
 import { CrmPipelineStages } from '@/components/crm/CrmPipelineStages';
 import { CrmLeadDossier } from '@/components/crm/CrmLeadDossier';
@@ -2480,6 +2484,14 @@ export default function AdminPage() {
             <CrmEmployeesTab />
           ) : activeTab === 'crm-calls' ? (
             <CrmCallsTab />
+          ) : activeTab === 'crm-campaigns' ? (
+            <CrmCampaignsTab />
+          ) : activeTab === 'crm-whatsapp' ? (
+            <CrmWhatsAppTab />
+          ) : activeTab === 'crm-contacts' ? (
+            <CrmContactsTab />
+          ) : activeTab === 'crm-followups' ? (
+            <CrmFollowupsTab />
           ) : (
             /* Generic Sub-View for Other Tabs */
             <div className="bg-white border border-zinc-200 rounded-2xl p-8 text-center space-y-3 shadow-2xs">
