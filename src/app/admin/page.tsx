@@ -81,6 +81,8 @@ import { CrmCustomersTab } from '@/components/crm/CrmCustomersTab';
 import { CrmSiteVisitsTab } from '@/components/crm/CrmSiteVisitsTab';
 import { CrmEmployeesTab } from '@/components/crm/CrmEmployeesTab';
 import { CrmCallsTab } from '@/components/crm/CrmCallsTab';
+import { CrmBuyersTab } from '@/components/crm/CrmBuyersTab';
+import { CrmPropertiesTab } from '@/components/crm/CrmPropertiesTab';
 import { CrmCampaignsTab } from '@/components/crm/CrmCampaignsTab';
 import { CrmWhatsAppTab } from '@/components/crm/CrmWhatsAppTab';
 import { CrmFollowupsTab } from '@/components/crm/CrmFollowupsTab';
@@ -90,7 +92,7 @@ import { CrmPipelineStages } from '@/components/crm/CrmPipelineStages';
 import { CrmLeadDossier } from '@/components/crm/CrmLeadDossier';
 import { CrmTelephonyBanner } from '@/components/crm/CrmTelephonyBanner';
 import { CrmAddLeadModal } from '@/components/crm/CrmAddLeadModal';
-import { CrmLead } from '@/lib/crm-data';
+import { CrmLead, isBuyerLead } from '@/lib/crm-data';
 export default function AdminPage() {
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -193,6 +195,7 @@ export default function AdminPage() {
   // CRM States
   const [crmSelectedStage, setCrmSelectedStage] = useState('qualified');
   const [crmLeads, setCrmLeads] = useState<CrmLead[]>([]);
+  const [isLoadingCrmLeads, setIsLoadingCrmLeads] = useState<boolean>(false);
   const [crmSelectedLead, setCrmSelectedLead] = useState<CrmLead | null>(null);
   const [isCrmDossierOpen, setIsCrmDossierOpen] = useState(false);
   const [isCrmAddLeadOpen, setIsCrmAddLeadOpen] = useState(false);
@@ -268,12 +271,79 @@ export default function AdminPage() {
     }
   };
 
+  const fetchCrmLeads = async () => {
+    setIsLoadingCrmLeads(true);
+    try {
+      const crmRes = await fetch('/api/crm/leads', { cache: 'no-store' });
+      const crmData = await crmRes.json();
+      if (crmData.success && crmData.leads) {
+        const mapped = crmData.leads.map((l: any) => ({
+          id: String(l.id),
+          code: l.code,
+          name: l.name,
+          phone: l.phone,
+          email: l.email || '',
+          designation: l.designation || 'Private Buyer',
+          company: l.company || '',
+          residence: l.residence || l.location,
+          location: l.location || 'Pune, Maharashtra',
+          isNri: !!l.isNri,
+          nriTag: l.nriTag || '',
+          reraVerified: true,
+          status: l.status || 'New',
+          stage: l.stage || 'new',
+          temperature: l.temperature || 'warm',
+          assignedTo: l.assignedTo || 'Unassigned',
+          interest: {
+            property: l.propertyInterest || 'Curated Portfolio',
+            bhk: l.bhk || '3 BHK',
+            sqft: l.carpetSqft || '1,200 Sq.Ft.',
+            budget: l.budget || '₹1.5 - 2.5 Cr',
+            rawBudget: Number(l.budgetRaw) || 15000000
+          },
+          source: l.source || 'Website',
+          sourceType: l.sourceType || 'website',
+          followUp: l.followUp || { display: 'In 2 days', subtext: 'Site visit review' },
+          dna: l.dna || {
+            configuration: l.bhk || '3 BHK',
+            targetBudget: l.budget || '₹1.5 - 2.5 Cr',
+            preferredLocations: l.location || 'Pune',
+            purchasePurpose: 'Primary Residence',
+            possessionHorizon: 'Within 6 months',
+            financingStatus: 'Self-Funded'
+          },
+          matchedProperties: [],
+          callTimeline: [],
+          leadScore: l.leadScore,
+          scoreBreakdown: l.scoreBreakdown,
+          churnRisk: l.churnRisk,
+          churnRiskLevel: l.churnRiskLevel,
+          nextBestAction: l.nextBestAction,
+          nextBestActionSubtext: l.nextBestActionSubtext,
+          nextBestActionType: l.nextBestActionType,
+          slaLabel: l.slaLabel
+        }));
+        setCrmLeads(mapped);
+        if (mapped.length > 0 && !crmSelectedLead) {
+          setCrmSelectedLead(mapped[0]);
+        }
+      }
+    } catch (err) {
+      console.warn('Admin CRM leads fetch error:', err);
+    } finally {
+      setIsLoadingCrmLeads(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'search-history') {
       fetchSearchHistory();
     }
     if (activeTab === 'buyer-demands') {
       fetchBuyerDemands();
+    }
+    if (activeTab === 'crm-leads' || activeTab === 'crm-buyers') {
+      fetchCrmLeads();
     }
   }, [activeTab]);
 
@@ -330,61 +400,8 @@ export default function AdminPage() {
         setPropertyTypesList(ptData.propertyTypes);
       }
 
-      // 7. CRM Leads
-      const crmRes = await fetch('/api/crm/leads');
-      const crmData = await crmRes.json();
-      if (crmData.success && crmData.leads) {
-        const mapped = crmData.leads.map((l: any) => ({
-          id: String(l.id),
-          code: l.code,
-          name: l.name,
-          phone: l.phone,
-          email: l.email || '',
-          designation: l.designation || 'Private Buyer',
-          company: l.company || '',
-          residence: l.residence || l.location,
-          location: l.location || 'Pune, Maharashtra',
-          isNri: !!l.isNri,
-          nriTag: l.nriTag || '',
-          reraVerified: true,
-          status: l.status || 'New',
-          stage: l.stage || 'new',
-          temperature: l.temperature || 'warm',
-          assignedTo: l.assignedTo || 'Unassigned',
-          interest: {
-            property: l.propertyInterest || 'Curated Portfolio',
-            bhk: l.bhk || '3 BHK',
-            sqft: l.carpetSqft || '1,200 Sq.Ft.',
-            budget: l.budget || '₹1.5 - 2.5 Cr',
-            rawBudget: Number(l.budgetRaw) || 15000000
-          },
-          source: l.source || 'Website',
-          sourceType: l.sourceType || 'website',
-          followUp: l.followUp || { display: 'In 2 days', subtext: 'Site visit review' },
-          dna: l.dna || {
-            configuration: l.bhk || '3 BHK',
-            targetBudget: l.budget || '₹1.5 - 2.5 Cr',
-            preferredLocations: l.location || 'Pune',
-            purchasePurpose: 'Primary Residence',
-            possessionHorizon: 'Within 6 months',
-            financingStatus: 'Self-Funded'
-          },
-          matchedProperties: [],
-          callTimeline: [],
-          leadScore: l.leadScore,
-          scoreBreakdown: l.scoreBreakdown,
-          churnRisk: l.churnRisk,
-          churnRiskLevel: l.churnRiskLevel,
-          nextBestAction: l.nextBestAction,
-          nextBestActionSubtext: l.nextBestActionSubtext,
-          nextBestActionType: l.nextBestActionType,
-          slaLabel: l.slaLabel
-        }));
-        setCrmLeads(mapped);
-        if (mapped.length > 0) {
-          setCrmSelectedLead(mapped[0]);
-        }
-      }
+      // 7. CRM Leads (independent so earlier fetches never block CRM data)
+      fetchCrmLeads();
 
       // 8. Live Buyer Demands
       fetchBuyerDemands();
@@ -2466,16 +2483,32 @@ export default function AdminPage() {
                 onSelectStage={(stageId) => setCrmSelectedStage(stageId)}
               />
             </div>
+          ) : activeTab === 'crm-buyers' ? (
+            <CrmBuyersTab
+              buyers={crmLeads.filter(isBuyerLead)}
+              isLoading={isLoadingCrmLeads}
+              onOpenAddBuyer={() => setIsCrmAddLeadOpen(true)}
+              onSelectBuyer={(lead) => {
+                setCrmSelectedLead(lead);
+                setIsCrmDossierOpen(true);
+              }}
+              onRefresh={fetchCrmLeads}
+              selectedBuyerId={crmSelectedLead?.id}
+            />
           ) : activeTab === 'crm-leads' ? (
             <CrmLeadsTab
-              leads={crmLeads}
+              leads={crmLeads.filter((l) => !isBuyerLead(l))}
+              isLoading={isLoadingCrmLeads}
               onOpenAddLead={() => setIsCrmAddLeadOpen(true)}
               onSelectLead={(lead) => {
                 setCrmSelectedLead(lead);
                 setIsCrmDossierOpen(true);
               }}
+              onRefresh={fetchCrmLeads}
               selectedLeadId={crmSelectedLead?.id}
             />
+          ) : activeTab === 'crm-properties' ? (
+            <CrmPropertiesTab />
           ) : activeTab === 'crm-customers' ? (
             <CrmCustomersTab />
           ) : activeTab === 'crm-site-visits' ? (

@@ -72,6 +72,10 @@ const PropertyGalleryModal = dynamic(
   () => import('@/components/public/PropertyGalleryModal').then((m) => m.PropertyGalleryModal),
   { ssr: false }
 );
+const AskAiDrawer = dynamic(
+  () => import('@/components/public/AskAiDrawer').then((m) => m.AskAiDrawer),
+  { ssr: false }
+);
 import { getClientSession } from '@/lib/user-auth';
 import { getPropertyUrl } from '@/lib/slug';
 import { parseQueryCriteria, getPropertyRawPrice, scorePropertyMatch } from '@/lib/property-matching';
@@ -662,6 +666,7 @@ export function HomepageSearchablePortal({
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [askAiOpen, setAskAiOpen] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -2965,6 +2970,17 @@ export function HomepageSearchablePortal({
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setAskAiOpen(true)}
+                className="px-3 sm:px-4 py-2 sm:py-2.5 lg:py-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 text-[#B9974F] border border-[#B9974F]/60 text-xs sm:text-sm font-black inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs transition"
+                title="Ask TrueDeal AI in English, Hindi or Hinglish"
+                aria-label="Ask AI Property Assistant"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>Ask AI</span>
+              </button>
             </div>
 
             {/* Real-time Counts & View Mode Switcher Row */}
@@ -5663,6 +5679,8 @@ export function HomepageSearchablePortal({
           setSiteVisitModalOpen(true);
         }}
       />
+      <AskAiDrawer open={askAiOpen} onClose={() => setAskAiOpen(false)} />
+
       {/* Floating "Go to Top" Up Arrow Button */}
       {showBackToSearch && (
         <button

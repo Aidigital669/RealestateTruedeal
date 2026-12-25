@@ -123,7 +123,9 @@ export function Sidebar({
       group: 'CRM',
       items: [
         { id: 'crm-dashboard', label: 'CRM Dashboard', icon: LayoutDashboard },
+        { id: 'crm-buyers', label: 'Buyers (Demands)', icon: Users },
         { id: 'crm-leads', label: 'Leads Pipeline', icon: User },
+        { id: 'crm-properties', label: 'Sales Properties (CRM)', icon: Building2 },
         { id: 'crm-campaigns', label: 'WhatsApp Campaigns', icon: Megaphone, badge: 'Live', badgeVariant: 'peach' },
         { id: 'crm-whatsapp', label: 'WhatsApp Inbox', icon: MessageCircle },
         { id: 'crm-contacts', label: 'Contacts', icon: Users },
@@ -132,7 +134,7 @@ export function Sidebar({
         { id: 'crm-site-visits', label: 'Site Visits', icon: MapPin },
         { id: 'crm-employees', label: 'Employees', icon: User },
         { id: 'crm-calls', label: 'Calls', icon: Phone },
-        { id: 'properties', label: 'Properties', icon: Building }
+        { id: 'properties', label: 'Properties (CMS)', icon: Building }
       ]
     }
   ];
