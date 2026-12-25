@@ -269,17 +269,31 @@ async function queryMatchingProperties(reqs: AiExtractedRequirements, broaden = 
     maxPrice: effectiveMaxBudget
   });
 
-  const built = buildEightFieldWhereClause(eightField, { limit: 40 });
-  const rows = await executeEightFieldSqlRows(built.sql, built.params);
+  const built = buildEightFieldWhereClause(eightField, {});
+  const rows = await executeEightFieldSqlRows(built.whereSql, built.params, 40);
 
   // Rank matches by relevance + budget fit
   const mapped = rows.map((p: any) => {
-    const dossier = parseDossierData(p.dossierData);
-    const resolvedPrice = resolvePropertyPrice(p, dossier);
-    const numPrice = Number(resolvedPrice.numericPrice || p.price || 0);
-    const locality = cleanPropertyLocationText(dossier.LocationName || p.loc_name || '') || 'Pune';
-    const cityInfo = resolveCityAndState(locality, p.loc_city || 'Pune');
-    const url = getPropertyUrl({ id: p.id, slug: p.slug, title: p.title, category: p.type_name });
+    const { dossier: parsedDossier } = parseDossierData(p.description || '', p.name);
+    const d = {
+      ...(typeof p.dossierData === 'object' && p.dossierData !== null ? p.dossierData : {}),
+      ...(parsedDossier || {})
+    } as Record<string, any>;
+    const resolvedPrice = resolvePropertyPrice(p, d);
+    const numPrice = Number(resolvedPrice.numPrice || p.price || 0);
+    const locality =
+      cleanPropertyLocationText(d.LocationName || p.loc_name || '', {
+        city: p.loc_city,
+        locality: d.LocationName || p.loc_name,
+        title: p.name
+      }) || 'Pune';
+    const cityInfo = resolveCityAndState({
+      locality,
+      city: p.loc_city,
+      address: p.address,
+      title: p.name
+    });
+    const url = getPropertyUrl({ id: p.id, slug: p.slug, name: p.title || p.name, locality });
 
     let score = 0;
     if (reqs.maxBudget && numPrice > 0) {
@@ -287,19 +301,19 @@ async function queryMatchingProperties(reqs: AiExtractedRequirements, broaden = 
       else score -= 10;
     }
     if (reqs.location && locality.toLowerCase().includes(reqs.location.toLowerCase())) score += 30;
-    if (reqs.configuration && String(p.title || p.configuration || '').toLowerCase().includes(reqs.configuration.toLowerCase())) score += 20;
+    if (reqs.configuration && String(p.title || p.name || p.configuration || '').toLowerCase().includes(reqs.configuration.toLowerCase())) score += 20;
 
     return {
       id: p.id,
-      title: p.title || `${p.type_name || 'Property'} in ${locality}`,
+      title: p.title || p.name || `${p.type_name || 'Property'} in ${locality}`,
       slug: p.slug,
       url,
-      image: p.primary_image || DEFAULT_IMG,
+      image: p.image || p.primary_image || DEFAULT_IMG,
       location: `${locality}, ${cityInfo.city}`,
       price: resolvedPrice.formattedPrice || 'Price on Request',
       numericPrice: numPrice,
-      configuration: p.configuration || (p.bedrooms ? `${p.bedrooms} BHK` : p.type_name || 'Commercial'),
-      listingType: p.listingType || reqs.purpose || 'Sale',
+      configuration: p.configuration || (p.bhk_num ? `${p.bhk_num} BHK` : p.type_name || 'Commercial'),
+      listingType: p.listing_type || p.listingType || reqs.purpose || 'Sale',
       score
     };
   });
