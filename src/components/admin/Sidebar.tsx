@@ -123,8 +123,7 @@ export function Sidebar({
       group: 'CRM',
       items: [
         { id: 'crm-dashboard', label: 'CRM Dashboard', icon: LayoutDashboard },
-        { id: 'crm-buyers', label: 'Buyers (Demands)', icon: Users },
-        { id: 'crm-leads', label: 'Leads Pipeline', icon: User },
+        { id: 'crm-leads', label: 'Leads & Buyers', icon: Users },
         { id: 'crm-properties', label: 'Sales Properties (CRM)', icon: Building2 },
         { id: 'crm-campaigns', label: 'WhatsApp Campaigns', icon: Megaphone, badge: 'Live', badgeVariant: 'peach' },
         { id: 'crm-whatsapp', label: 'WhatsApp Inbox', icon: MessageCircle },

@@ -2483,21 +2483,9 @@ export default function AdminPage() {
                 onSelectStage={(stageId) => setCrmSelectedStage(stageId)}
               />
             </div>
-          ) : activeTab === 'crm-buyers' ? (
-            <CrmBuyersTab
-              buyers={crmLeads.filter(isBuyerLead)}
-              isLoading={isLoadingCrmLeads}
-              onOpenAddBuyer={() => setIsCrmAddLeadOpen(true)}
-              onSelectBuyer={(lead) => {
-                setCrmSelectedLead(lead);
-                setIsCrmDossierOpen(true);
-              }}
-              onRefresh={fetchCrmLeads}
-              selectedBuyerId={crmSelectedLead?.id}
-            />
-          ) : activeTab === 'crm-leads' ? (
+          ) : (activeTab === 'crm-leads' || activeTab === 'crm-buyers') ? (
             <CrmLeadsTab
-              leads={crmLeads.filter((l) => !isBuyerLead(l))}
+              leads={crmLeads}
               isLoading={isLoadingCrmLeads}
               onOpenAddLead={() => setIsCrmAddLeadOpen(true)}
               onSelectLead={(lead) => {

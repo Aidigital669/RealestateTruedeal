@@ -29,8 +29,8 @@ export default function CrmPage() {
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [isLoadingLeads, setIsLoadingLeads] = useState<boolean>(true);
 
-  // Default active tab: 'buyers' or 'leads'
-  const [sidebarTab, setSidebarTab] = useState<'dashboard' | 'buyers' | 'leads' | 'customers' | 'site_visits' | 'calls' | 'properties' | string>('buyers');
+  // Default active tab: unified 'leads' (Leads & Buyers)
+  const [sidebarTab, setSidebarTab] = useState<'dashboard' | 'buyers' | 'leads' | 'customers' | 'site_visits' | 'calls' | 'properties' | string>('leads');
   const [activeNavTab, setActiveNavTab] = useState('pipeline');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStage, setSelectedStage] = useState('qualified');
@@ -227,7 +227,7 @@ export default function CrmPage() {
   const handleNavTabChange = (tab: string) => {
     setActiveNavTab(tab);
     if (tab === 'pipeline') {
-      setSidebarTab('buyers');
+      setSidebarTab('leads');
     } else if (tab === 'dashboard') {
       setSidebarTab('dashboard');
     } else if (tab === 'properties') {
@@ -276,8 +276,8 @@ export default function CrmPage() {
         onOpenUploadBuyers={() => setBuyerUploadOpen(true)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
-        buyersCount={buyersList.length}
-        leadsCount={regularLeadsList.length}
+        buyersCount={leads.length}
+        leadsCount={leads.length}
       />
 
       {/* 2. Main Content View Area */}
@@ -296,23 +296,10 @@ export default function CrmPage() {
 
         {/* Scrollable CRM Body */}
         <main className="p-3 sm:p-6 space-y-4 sm:space-y-5 max-w-7xl w-full mx-auto overflow-y-auto">
-          {/* Dedicated Tab: Buyers (Verified Buyer Demands with Edit & Delete) */}
-          {sidebarTab === 'buyers' && (
-            <CrmBuyersTab
-              buyers={buyersList}
-              isLoading={isLoadingLeads}
-              onOpenAddBuyer={() => setIsAddLeadOpen(true)}
-              onOpenUploadBuyers={() => setBuyerUploadOpen(true)}
-              onSelectBuyer={handleSelectLeadFromTable}
-              onRefresh={fetchLeads}
-              selectedBuyerId={selectedLead?.id}
-            />
-          )}
-
-          {/* Tab 2: Leads (Sales Enquiries & Form Submissions with Edit & Delete) */}
-          {sidebarTab === 'leads' && (
+          {/* Unified Tab: Leads & Buyers (Single Tab for Buyers & Sales Leads) */}
+          {(sidebarTab === 'leads' || sidebarTab === 'buyers') && (
             <CrmLeadsTab
-              leads={regularLeadsList}
+              leads={leads}
               isLoading={isLoadingLeads}
               onOpenAddLead={() => setIsAddLeadOpen(true)}
               onSelectLead={handleSelectLeadFromTable}

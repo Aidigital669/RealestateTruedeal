@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Flame,
   ShieldCheck,
@@ -111,6 +111,68 @@ export function CrmLeadDossier({
 }: CrmLeadDossierProps) {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Sales Remarks & Requirement History state
+  const [remarksList, setRemarksList] = useState<any[]>([]);
+  const [loadingRemarks, setLoadingRemarks] = useState(false);
+  const [remarkText, setRemarkText] = useState('');
+  const [callOutcome, setCallOutcome] = useState('Requirement Changed on Call');
+  const [newLocation, setNewLocation] = useState('');
+  const [newConfiguration, setNewConfiguration] = useState('');
+  const [newBudget, setNewBudget] = useState('');
+  const [createFollowup, setCreateFollowup] = useState(true);
+  const [sendWaMatches, setSendWaMatches] = useState(true);
+  const [savingRemark, setSavingRemark] = useState(false);
+
+  useEffect(() => {
+    if (!lead?.id) return;
+    setLoadingRemarks(true);
+    fetch(`/api/crm/leads/${lead.id}/remarks`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success) setRemarksList(d.remarks || []);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingRemarks(false));
+  }, [lead?.id]);
+
+  const handleSaveRemark = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!remarkText.trim()) return;
+    setSavingRemark(true);
+    try {
+      const author = (typeof window !== 'undefined' ? localStorage.getItem('anv_crm_user') : null) || 'Sales Advisor';
+      const res = await fetch(`/api/crm/leads/${lead.id}/remarks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author,
+          callOutcome,
+          remarkText,
+          newLocation: newLocation || undefined,
+          newConfiguration: newConfiguration || undefined,
+          newBudget: newBudget || undefined,
+          createFollowup,
+          sendWhatsAppMatches: sendWaMatches
+        })
+      });
+      const d = await res.json();
+      if (d.success && d.remark) {
+        setRemarksList((prev) => [d.remark, ...prev]);
+        setRemarkText('');
+        setNewLocation('');
+        setNewConfiguration('');
+        setNewBudget('');
+        showToast(
+          `Remark saved! ${d.matchedProperties?.length || 0} properties matched${d.followupId ? ' + Follow-up scheduled' : ''}.`
+        );
+      } else {
+        showToast(d.error || 'Failed to save remark');
+      }
+    } finally {
+      setSavingRemark(false);
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -536,6 +598,145 @@ export function CrmLeadDossier({
             </div>
           </div>
         )}
+
+        {/* 3.5 SALES CALL REMARKS & REQUIREMENT HISTORY */}
+        <div className="border border-zinc-200/80 rounded-xl p-4 bg-white space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold text-zinc-800 uppercase tracking-wider flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-amber-600" />
+              <span>Sales Call Remarks &amp; Requirement History</span>
+            </h3>
+            <span className="text-[11px] text-zinc-400 font-medium">{remarksList.length} logged</span>
+          </div>
+
+          <form onSubmit={handleSaveRemark} className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                value={callOutcome}
+                onChange={(e) => setCallOutcome(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-zinc-200 bg-white font-semibold"
+              >
+                <option value="Requirement Changed on Call">Requirement Changed on Call</option>
+                <option value="Connected - Interested">Connected - Interested</option>
+                <option value="Follow-up Requested">Follow-up Requested</option>
+                <option value="Site Visit Needed">Site Visit Needed</option>
+                <option value="No Answer / Callback">No Answer / Callback</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Updated Location (optional, e.g. Baner)"
+                value={newLocation}
+                onChange={(e) => setNewLocation(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-zinc-200 bg-white"
+              />
+              <input
+                type="text"
+                placeholder="Updated Config/Type (optional, e.g. 2 BHK)"
+                value={newConfiguration}
+                onChange={(e) => setNewConfiguration(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-zinc-200 bg-white"
+              />
+              <input
+                type="text"
+                placeholder="Updated Budget (optional, e.g. 95 Lakh)"
+                value={newBudget}
+                onChange={(e) => setNewBudget(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-zinc-200 bg-white"
+              />
+            </div>
+
+            <textarea
+              rows={2}
+              required
+              placeholder="Write call remark (e.g. Client spoke on call — now wants 2 BHK flat in Baner under 1 Cr instead of Shop)..."
+              value={remarkText}
+              onChange={(e) => setRemarkText(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-zinc-700">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={createFollowup} onChange={(e) => setCreateFollowup(e.target.checked)} className="accent-amber-600" />
+                  <span>Auto-schedule Follow-up</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={sendWaMatches} onChange={(e) => setSendWaMatches(e.target.checked)} className="accent-amber-600" />
+                  <span>Trigger WhatsApp Property Match</span>
+                </label>
+              </div>
+              <button
+                type="submit"
+                disabled={savingRemark}
+                className="px-4 py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingRemark ? 'Saving & Matching...' : 'Save Remark & Match Properties'}
+              </button>
+            </div>
+          </form>
+
+          {/* Remarks History List */}
+          <div className="space-y-2.5">
+            {loadingRemarks ? (
+              <div className="text-xs text-zinc-400">Loading remark history...</div>
+            ) : remarksList.length === 0 ? (
+              <div className="text-xs text-zinc-400">No remarks logged yet. Add a call remark above to update requirements &amp; auto-match properties.</div>
+            ) : (
+              remarksList.map((r) => (
+                <div key={r.id} className="p-3 rounded-xl border border-zinc-200 bg-zinc-50/60 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]">
+                        {r.call_outcome}
+                      </span>
+                      <span className="font-bold text-zinc-800">{r.author}</span>
+                    </div>
+                    <span className="text-[11px] text-zinc-400">
+                      {r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : ''}
+                    </span>
+                  </div>
+                  <p className="text-zinc-700 leading-relaxed">{r.remark_text}</p>
+                  {r.updated_requirement && (
+                    <div className="text-[11px] text-zinc-600 bg-white px-2.5 py-1.5 rounded-lg border border-zinc-200 inline-flex flex-wrap gap-2">
+                      <strong className="text-zinc-900">Updated Req:</strong>
+                      <span>{r.updated_requirement.bhk}</span>
+                      <span>•</span>
+                      <span>{r.updated_requirement.location}</span>
+                      <span>•</span>
+                      <span className="text-amber-700 font-semibold">{r.updated_requirement.budget}</span>
+                    </div>
+                  )}
+                  {Array.isArray(r.matched_properties) && r.matched_properties.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[10px] font-bold uppercase text-zinc-500">Matched Properties ({r.matched_properties.length})</div>
+                      {r.matched_properties.map((mp: any) => (
+                        <div key={mp.id} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-zinc-200">
+                          <div className="min-w-0 truncate">
+                            <span className="font-bold text-zinc-900">{mp.title}</span>
+                            <span className="text-zinc-500 ml-1.5">({mp.price})</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <a href={mp.url} target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 rounded bg-zinc-100 text-[10px] font-bold text-zinc-800">
+                              View
+                            </a>
+                            <a
+                              href={`https://wa.me/${String(lead.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${lead.name}, based on our call regarding ${r.updated_requirement?.bhk || 'your requirement'} in ${r.updated_requirement?.location || 'Pune'}, here is a matching property: ${mp.title} (${mp.price}) - ${mp.url}`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold"
+                            >
+                              Send WhatsApp
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
 
         {/* 4. OMNI-CHANNEL ACTIVITY TIMELINE */}
         <div className="border border-zinc-200/80 rounded-xl p-4 bg-zinc-50/40">
